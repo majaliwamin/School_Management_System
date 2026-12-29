@@ -9,7 +9,7 @@ python -m venv .venv
 pip install -r requirements.txt
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
-Open http://127.0.0.1:8000. Demo usernames: admin, headteacher, teacher, bursar, student, parent. All demo passwords: SchoolDemo!2026. Demo records are fictional and stored in backend/data/school.sqlite3. The API documentation is at /docs.
+Open http://127.0.0.1:8000. Demo usernames: admin, headteacher, teacher, bursar, student, parent. All demo passwords: tayob. Demo records are fictional and stored in backend/data/school.sqlite3. The API documentation is at /docs.
 
 ## Flutter client
 Flutter SDK was not present in the build environment. The Dart source is supplied, but native builds have not been compiled or verified. Install Flutter, then from flutter_client:

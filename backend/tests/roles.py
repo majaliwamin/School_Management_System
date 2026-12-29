@@ -8,12 +8,19 @@ class RoleTests(unittest.TestCase):
         smoke.SchoolTest.setUpClass()
         cls.tokens={}
         for role in ('admin','headteacher','teacher','bursar','student','parent'):
-            status,data=smoke.SchoolTest.call('/auth/login','POST',{'username':role,'password':'SchoolDemo!2026'})
+            status,data=smoke.SchoolTest.call('/auth/login','POST',{'username':role,'password':'tayob','portal':role})
             assert status==200,(role,data)
             cls.tokens[role]=data['token']
     @classmethod
     def tearDownClass(cls): smoke.SchoolTest.tearDownClass()
     def call(self,role,path,method='GET',body=None):return smoke.SchoolTest.call(path,method,body,self.tokens[role])
+    def test_portal_mismatch_is_denied(self):
+        status,_=smoke.SchoolTest.call('/auth/login','POST',{'username':'student','password':'tayob','portal':'admin'})
+        self.assertEqual(status,403)
+        status,_=smoke.SchoolTest.call('/auth/login','POST',{'username':'admin','password':'wrong','portal':'admin'})
+        self.assertEqual(status,401)
+        status,_=smoke.SchoolTest.call('/auth/login','POST',{'username':'teacher','password':'tayob','portal':'unknown'})
+        self.assertEqual(status,422)
     def test_catalog_permissions(self):
         expected={'admin':8,'headteacher':7,'teacher':5,'bursar':3,'student':6,'parent':6}
         for role,count in expected.items():

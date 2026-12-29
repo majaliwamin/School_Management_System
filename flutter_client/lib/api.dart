@@ -21,8 +21,8 @@ class SchoolApi {
     }
     return data;
   }
-  Future<void> login(String username,String password) async {
-    final data=await request('/auth/login',method:'POST',body:{'username':username,'password':password});
+  Future<void> login(String username,String password,{String? portal}) async {
+    final data=await request('/auth/login',method:'POST',body:{'username':username,'password':password,if(portal!=null) 'portal':portal});
     token=data['token'] as String;
     user=Map<String,dynamic>.from(data['user'] as Map);
   }

@@ -7,13 +7,13 @@ class SchoolTest(unittest.TestCase):
         with socket.socket() as s:
             s.bind(('127.0.0.1',0)); cls.port=s.getsockname()[1]
         cls.base=f'http://127.0.0.1:{cls.port}/api'
-        cls.proc=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--port',str(cls.port)],env={**os.environ,'SMS_DB_PATH':cls.tmp.name+'/test.sqlite3','SMS_DEMO_MODE':'1','SMS_ADMIN_PASSWORD':'SchoolDemo!2026'},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        cls.proc=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--port',str(cls.port)],env={**{k:v for k,v in os.environ.items() if k!='SMS_ADMIN_PASSWORD'},'SMS_DB_PATH':cls.tmp.name+'/test.sqlite3','SMS_DEMO_MODE':'1'},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         for _ in range(80):
             try:
                 if cls.call('/health')[0]==200: break
             except OSError: time.sleep(.1)
         else: raise RuntimeError('Server failed to start')
-        cls.token=cls.call('/auth/login','POST',{'username':'admin','password':'SchoolDemo!2026'})[1]['token']
+        cls.token=cls.call('/auth/login','POST',{'username':'admin','password':'tayob'})[1]['token']
     @classmethod
     def tearDownClass(cls):
         cls.proc.terminate();cls.proc.wait(timeout=10);cls.tmp.cleanup()
@@ -49,7 +49,7 @@ class SchoolTest(unittest.TestCase):
         self.assertEqual(self.auth('/records/exams','POST',{'student_id':1,'subject':'Test','assessment':'Test','score':101,'max_score':100,'date':'2026-12-30'})[0],422)
         self.assertEqual(self.auth('/records/timetable','POST',{'class_id':1,'teacher_id':3,'subject':'Test','day':'Monday','start_time':'08:10','end_time':'08:20','room':'Test'})[0],409)
     def test_05_logout(self):
-        token=self.call('/auth/login','POST',{'username':'admin','password':'SchoolDemo!2026'})[1]['token']
+        token=self.call('/auth/login','POST',{'username':'admin','password':'tayob'})[1]['token']
         self.assertEqual(self.call('/auth/logout','POST',token=token)[0],200)
         self.assertEqual(self.call('/dashboard',token=token)[0],401)
 if __name__=='__main__':unittest.main()

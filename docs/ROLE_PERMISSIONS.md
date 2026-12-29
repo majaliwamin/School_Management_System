@@ -19,8 +19,10 @@ Teacher access is class-based, not subject- or period-specific. There is no mult
 
 ## Demo sign-in
 
-All six fictional demo roles use the same password `SchoolDemo!2026`: `admin`, `headteacher`, `teacher`, `bursar`, `student`, `parent`. Admin can create additional accounts. Demo data is prohibited when SMS_DEMO_MODE=0. Use a separate clean production database and a unique secret.
+All six fictional demo roles use the same password `tayob`: `admin`, `headteacher`, `teacher`, `bursar`, `student`, `parent`. Admin can create additional accounts. Demo data is prohibited when SMS_DEMO_MODE=0. Use a separate clean production database and a unique secret.
 
 ## Validation
 
 The five Phase 1 smoke tests and eight new authorization integration tests pass. Tests cover role catalog, tenant-like per-learner scope (within one school), cross-class writes, read-only restrictions, account creation, assignment validation, session revocation, deactivation, self-demotion protection and password rotation. The database migration was exercised against an actual Phase 1 database; existing student records survived, and repeated initialization was idempotent. Native Flutter compilation and visual browser testing remain unverified because neither SDK nor functional Chromium binary is available.
+
+The login page now shows a portal selector. In demo mode selecting a portal fills the corresponding demo username automatically; the shared password is `tayob`. The backend validates the optional portal against the account's actual role. Existing unmodified demo passwords are upgraded once; customized credentials are preserved. Production initialization still requires a unique administrator password of at least 12 characters and never seeds demo accounts.

@@ -1,8 +1,10 @@
-import os, sqlite3, secrets, hashlib
+import os, sqlite3, secrets, hashlib, hmac
 from datetime import date, timedelta
 from pathlib import Path
 from .modules.catalog import MODULES
 
+DEMO_PASSWORD='tayob'
+DEMO_ROLES=('admin','headteacher','teacher','bursar','student','parent')
 DB = Path(os.environ.get('SMS_DB_PATH', Path(__file__).resolve().parents[1]/'data'/'school.sqlite3'))
 def connect():
     DB.parent.mkdir(parents=True,exist_ok=True)
@@ -42,17 +44,26 @@ def init_db():
             password=os.environ.get('SMS_ADMIN_PASSWORD')
             if not password and not demo: raise RuntimeError('Set SMS_ADMIN_PASSWORD before production startup.')
             if not demo and len(password)<12: raise RuntimeError('Administrator password requires at least 12 characters.')
-            con.execute('INSERT INTO users(username,password_hash,role) VALUES(?,?,?)',('admin',password_hash(password or 'SchoolDemo!2026'),'admin'))
+            con.execute('INSERT INTO users(username,password_hash,role) VALUES(?,?,?)',('admin',password_hash(password or DEMO_PASSWORD),'admin'))
         if demo and not con.execute("SELECT 1 FROM app_meta WHERE key='seeded'").fetchone():
             if not con.execute('SELECT 1 FROM students LIMIT 1').fetchone(): seed(con)
             con.execute("INSERT INTO app_meta VALUES('seeded','yes')")
         if demo and not con.execute("SELECT 1 FROM app_meta WHERE key='role_demo_seeded'").fetchone():
             seed_demo_roles(con)
             con.execute("INSERT INTO app_meta VALUES('role_demo_seeded','yes')")
+        if demo and not con.execute("SELECT 1 FROM app_meta WHERE key='demo_simple_password_v1'").fetchone():
+            # Upgrade only the original demo credentials, never custom passwords or production accounts.
+            for role in (DEMO_ROLES if existing else ()):
+                if role=='admin' and os.environ.get('SMS_ADMIN_PASSWORD'): continue
+                row=con.execute('SELECT id,password_hash FROM users WHERE username=? AND role=?',(role,role)).fetchone()
+                if row and hmac.compare_digest(password_hash('SchoolDemo!2026',row['password_hash'].split(':')[0]),row['password_hash']):
+                    con.execute('UPDATE users SET password_hash=? WHERE id=?',(password_hash(DEMO_PASSWORD),row['id']))
+                    con.execute('DELETE FROM sessions WHERE user_id=?',(row['id'],))
+            con.execute("INSERT INTO app_meta VALUES('demo_simple_password_v1','yes')")
 
 def seed_demo_roles(con):
     for role in ('headteacher','teacher','bursar','student','parent'):
-        cur=con.execute('INSERT OR IGNORE INTO users(username,password_hash,role) VALUES(?,?,?)',(role,password_hash('SchoolDemo!2026'),role))
+        cur=con.execute('INSERT OR IGNORE INTO users(username,password_hash,role) VALUES(?,?,?)',(role,password_hash(DEMO_PASSWORD),role))
         if cur.rowcount:
             uid=cur.lastrowid
             if role=='teacher':

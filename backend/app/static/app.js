@@ -4,19 +4,34 @@ const icon=(type)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const esc=(s)=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const localDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const money=n=>'MWK '+Number(n).toLocaleString('en-MW',{maximumFractionDigits:2});
-let token=sessionStorage.getItem('sms_token'), modules=[], active='dashboard', cache={}, records=[], editId=null, currentModule=null, currentUser=null;
+let token=sessionStorage.getItem('sms_token'), modules=[], active='dashboard', cache={}, records=[], editId=null, currentModule=null, currentUser=null, demoMode=false;
 const roles={admin:'Administrator',headteacher:'Headteacher',teacher:'Teacher',bursar:'Bursar',student:'Student',parent:'Parent / guardian'};
+function selectPortal(role, fillUsername=true){
+  if(!roles[role])return;
+  const form=$('loginForm');form.elements.portal.value=role;
+  $('loginTitle').textContent=roles[role]+' portal';
+  for(const item of document.querySelectorAll('[data-portal]')){
+    const selected=item.dataset.portal===role;
+    item.classList.toggle('selected',selected);item.setAttribute('aria-pressed',String(selected));
+  }
+  if(demoMode&&fillUsername)form.elements.username.value=role;
+  $('loginError').textContent='';
+}
+$('portalChoices').onclick=e=>{const choice=e.target.closest('[data-portal]');if(choice)selectPortal(choice.dataset.portal)};
+document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
+$('togglePassword').onclick=()=>{const input=$('loginPassword'),show=input.type==='password';input.type=show?'text':'password';$('togglePassword').textContent=show?'Hide':'Show';$('togglePassword').setAttribute('aria-label',show?'Hide password':'Show password')};
+
 async function api(path, opts={}){
   const requestToken=token;
   const res=await fetch('/api'+path,{...opts,headers:{'Content-Type':'application/json',...(token?{'Authorization':'Bearer '+token}:{}),...(opts.headers||{})}});
   const data=await res.json();if(requestToken!==token)throw new Error('Session changed');if(!res.ok){if(res.status===401&&path!='/auth/login'){signOutLocal();}throw new Error(typeof data.detail==='string'?data.detail:'Request could not be completed.');}return data;
 }
-function signOutLocal(){token=null;currentUser=null;modules=[];cache={};records=[];currentModule=null;editId=null;sessionStorage.removeItem('sms_token');$('editor').close();$('passwordDialog').close();$('content').replaceChildren();$('navigation').replaceChildren();$('formFields').replaceChildren();$('passwordForm').reset();$('loginForm').reset();closeNav();$('shell').classList.add('hidden');$('login').classList.remove('hidden');}
+function signOutLocal(){token=null;currentUser=null;modules=[];cache={};records=[];currentModule=null;editId=null;sessionStorage.removeItem('sms_token');$('editor').close();$('passwordDialog').close();$('content').replaceChildren();$('navigation').replaceChildren();$('formFields').replaceChildren();$('passwordForm').reset();$('loginForm').reset();$('loginPassword').type='password';$('togglePassword').textContent='Show';$('togglePassword').setAttribute('aria-label','Show password');selectPortal('admin');closeNav();$('shell').classList.add('hidden');$('login').classList.remove('hidden');}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.add('hidden'),3500)}
 function closeNav(){$('sidebar').classList.remove('open');$('overlay').classList.add('hidden')}
 $('menuToggle').onclick=()=>{$('sidebar').classList.add('open');$('overlay').classList.remove('hidden')};$('closeNav').onclick=closeNav;$('overlay').onclick=closeNav;
 $('logout').onclick=async()=>{try{await api('/auth/logout',{method:'POST'})}finally{signOutLocal()}};
-$('loginForm').onsubmit=async e=>{e.preventDefault();$('loginError').textContent='';const btn=e.target.querySelector('button');btn.disabled=true;try{const data=await api('/auth/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});token=data.token;sessionStorage.setItem('sms_token',token);await boot(data.user)}catch(err){$('loginError').textContent=err.message}finally{btn.disabled=false}};
+$('loginForm').onsubmit=async e=>{e.preventDefault();$('loginError').textContent='';const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;try{const data=await api('/auth/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});token=data.token;sessionStorage.setItem('sms_token',token);await boot(data.user)}catch(err){$('loginError').textContent=err.message}finally{btn.disabled=false}};
 async function boot(user){currentUser=user;cache={};records=[];$('roleLabel').textContent=roles[user.role]||user.role;$('profileAvatar').textContent=$('topAvatar').textContent=user.username[0].toUpperCase();modules=await api('/modules');$('username').textContent=user.username;$('login').classList.add('hidden');$('shell').classList.remove('hidden');$('currentDate').textContent=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});const order=['students','classes','staff','attendance','fees','exams','timetable','accounts'];$('navigation').innerHTML=[{slug:'dashboard',label:'Overview',icon:'dashboard'},...order.map(s=>modules.find(m=>m.slug===s)).filter(Boolean)].map(m=>'<button class="nav-item" data-nav="'+m.slug+'">'+icon(m.icon)+esc(m.label)+'</button>').join('');await go('dashboard')}
 $('navigation').onclick=e=>{const btn=e.target.closest('[data-nav]');if(btn)go(btn.dataset.nav)};
 async function go(slug){active=slug;closeNav();document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===slug));$('breadcrumb').textContent=slug==='dashboard'?'Overview':modules.find(m=>m.slug===slug).label;$('content').innerHTML='<div class="empty">Loading…</div>';try{if(slug==='dashboard')await dashboard();else await loadModule(slug)}catch(err){$('content').innerHTML='<div class="panel empty">'+esc(err.message)+'</div>'}}
@@ -66,4 +81,4 @@ async function removeRecord(id){if(!currentModule?.can_delete)return;if(!confirm
 $('passwordTrigger').onclick=()=>{$('passwordForm').reset();$('passwordError').textContent='';$('passwordDialog').showModal()};
 $('closePassword').onclick=()=>$('passwordDialog').close();
 $('passwordForm').onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('[type=submit]');btn.disabled=true;try{await api('/auth/password',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});signOutLocal();toast('Password updated. Sign in again.')}catch(err){$('passwordError').textContent=err.message}finally{btn.disabled=false}};
-(async()=>{try{const health=await api('/health');if(health.demo){$('demoInfo').classList.remove('hidden');$('demoBanner').classList.remove('hidden')}if(token){await boot(await api('/auth/me'));return}}catch{}signOutLocal()})();
+(async()=>{try{const health=await api('/health');demoMode=health.demo===true;if(demoMode){$('demoInfo').classList.remove('hidden');$('demoBanner').classList.remove('hidden')}if(token){await boot(await api('/auth/me'));return}}catch{}signOutLocal()})();

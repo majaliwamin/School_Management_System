@@ -22,21 +22,26 @@ class LoginPage extends StatefulWidget{
   @override State<LoginPage> createState()=>_LoginPageState();
 }
 class _LoginPageState extends State<LoginPage>{
-  final user=TextEditingController(),pass=TextEditingController(); String error='';bool busy=false;
+  final user=TextEditingController(),pass=TextEditingController(); String error='';bool busy=false;bool demo=false;String portal='admin';
+  static const portals={'student':'Student','teacher':'Teacher','admin':'Administrator','headteacher':'Headteacher','bursar':'Bursar','parent':'Parent / guardian'};
+  @override void initState(){super.initState();_loadDemo();}
+  Future<void> _loadDemo() async {try{final h=await api.request('/health');if(mounted&&h['demo']==true)setState((){demo=true;user.text=portal;});}catch(_){}}
   @override void dispose(){user.dispose();pass.dispose();super.dispose();}
   Future<void> login() async{
     setState((){busy=true;error='';});
-    try{await api.login(user.text,pass.text);if(mounted)widget.onLogin();}
+    try{await api.login(user.text,pass.text,portal:portal);if(mounted)widget.onLogin();}
     catch(e){if(mounted)setState(()=>error=e.toString());}
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override Widget build(BuildContext context)=>Scaffold(body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),child:Card(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     const Icon(Icons.school_rounded,size:56,color:accent),const SizedBox(height:16),
     Text('School Management System',style:Theme.of(context).textTheme.headlineSmall,textAlign:TextAlign.center),
-    const SizedBox(height:24),TextField(controller:user,decoration:const InputDecoration(labelText:'Username',border:OutlineInputBorder())),const SizedBox(height:14),
+    const SizedBox(height:18),Text('Choose your portal',style:Theme.of(context).textTheme.titleSmall),
+    const SizedBox(height:8),Wrap(spacing:6,runSpacing:6,children:portals.entries.map((e)=>ChoiceChip(label:Text(e.value),selected:portal==e.key,onSelected:busy?null:(selected){if(selected)setState((){portal=e.key;if(demo)user.text=portal;error='';});})).toList()),
+    const SizedBox(height:18),TextField(controller:user,decoration:const InputDecoration(labelText:'Username',border:OutlineInputBorder())),const SizedBox(height:14),
     TextField(controller:pass,obscureText:true,decoration:const InputDecoration(labelText:'Password',border:OutlineInputBorder()),onSubmitted:(_)=>busy?null:login()),
     if(error.isNotEmpty)Padding(padding:const EdgeInsets.only(top:10),child:Text(error,style:const TextStyle(color:Colors.red))),
-    const SizedBox(height:20),FilledButton(onPressed:busy?null:login,child:Text(busy?'Signing in…':'Sign in'))
+    const SizedBox(height:20),FilledButton(onPressed:busy?null:login,child:Text(busy?'Signing in…':'Sign in')),if(demo)const Padding(padding:EdgeInsets.only(top:12),child:Text('Demo password: tayob. Fictional records only.'))
   ])))))));
 }
 class SchoolHome extends StatefulWidget{

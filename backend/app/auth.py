@@ -1,5 +1,5 @@
 import hashlib, hmac, secrets, time
-from typing import Annotated
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Header
 from pydantic import BaseModel, Field
 from .db import connect, password_hash
@@ -8,6 +8,7 @@ router=APIRouter(prefix='/api/auth',tags=['Authentication'])
 class Credentials(BaseModel):
     username: str=Field(max_length=100)
     password: str=Field(max_length=300)
+    portal: Literal['admin','headteacher','teacher','bursar','student','parent']|None=None
 
 def current_user(authorization: Annotated[str | None,Header()]=None):
     if not authorization or not authorization.startswith('Bearer '): raise HTTPException(401,'Sign in required')
@@ -26,6 +27,7 @@ def login(data: Credentials):
         expected=user['password_hash'] if user else password_hash('placeholder', '00'*16)
         actual=password_hash(data.password,expected.split(':')[0])
         if not user or not hmac.compare_digest(actual,expected) or not user['active']: raise HTTPException(401,'Incorrect username or password')
+        if data.portal is not None and data.portal!=user['role']: raise HTTPException(403,'This account belongs to a different portal. Select the correct portal.')
         token=secrets.token_hex(32)
         con.execute('DELETE FROM sessions WHERE expires<=?',(int(time.time()),))
         con.execute('INSERT INTO sessions VALUES(?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),user['id'],int(time.time())+28800))
