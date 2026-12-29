@@ -4,7 +4,12 @@ const icon=(type)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const esc=(s)=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const localDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const money=n=>'MWK '+Number(n).toLocaleString('en-MW',{maximumFractionDigits:2});
-let token=sessionStorage.getItem('sms_token'), modules=[], active='dashboard', cache={}, records=[], editId=null, currentModule=null, currentUser=null, demoMode=false;
+// Some embedded browsers disable sessionStorage. Authentication still works
+// for the lifetime of the open page, without using a less secure fallback.
+const readSession=()=>{try{return sessionStorage.getItem('sms_token')}catch{return null}};
+const writeSession=value=>{try{if(value)sessionStorage.setItem('sms_token',value);else sessionStorage.removeItem('sms_token')}catch{}};
+let connectionReady=false,connecting=false;
+let token=readSession(), modules=[], active='dashboard', cache={}, records=[], editId=null, currentModule=null, currentUser=null, demoMode=false;
 let schoolProfile={name:'Abubaker Tayob Girls Islamic Education Center',location:'Salima, Malawi',logo_url:null};
 function applySchoolProfile(profile){if(!profile?.name)return;schoolProfile=profile;document.title=profile.name+' | School Management System';for(const el of document.querySelectorAll('[data-school-name]'))el.textContent=profile.name;for(const el of document.querySelectorAll('[data-school-location]'))el.textContent=profile.location;}
 const academicViews=[
@@ -31,15 +36,29 @@ $('togglePassword').onclick=()=>{const input=$('loginPassword'),show=input.type=
 
 async function api(path, opts={}){
   const requestToken=token;
-  const res=await fetch('/api'+path,{...opts,headers:{'Content-Type':'application/json',...(token?{'Authorization':'Bearer '+token}:{}),...(opts.headers||{})}});
-  const data=await res.json();if(requestToken!==token)throw new Error('Session changed');if(!res.ok){if(res.status===401&&path!='/auth/login'){signOutLocal();}throw new Error(typeof data.detail==='string'?data.detail:'Request could not be completed.');}return data;
+  const controller=typeof AbortController==='function'?new AbortController():null;
+  let timer;
+  try{
+    const request=fetch('/api'+path,{...opts,...(controller?{signal:controller.signal}:{}),headers:{'Content-Type':'application/json',...(token?{'Authorization':'Bearer '+token}:{}),...(opts.headers||{})}});
+    const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{if(controller)controller.abort();reject(new Error('The server is taking too long to respond. Please try again.'));},35000)});
+    const res=await Promise.race([request,deadline]);
+    let data;
+    try{data=await Promise.race([res.json(),deadline])}catch(err){if(res.ok)throw new Error('The server returned an unexpected response. Please try again.');}
+    if(requestToken!==token)throw new Error('Session changed');
+    if(!res.ok){
+      if(res.status===401&&path!='/auth/login')signOutLocal();
+      throw new Error(typeof data?.detail==='string'?data.detail:res.status>=500?'The server is starting or temporarily unavailable. Please try again.':'Request could not be completed.');
+    }
+    return data;
+  }catch(err){if(err.name==='AbortError'||err instanceof TypeError)throw new Error('Could not connect to the school server. Check your connection and try again.');throw err}
+  finally{clearTimeout(timer)}
 }
-function signOutLocal(){token=null;currentUser=null;modules=[];cache={};records=[];currentModule=null;editId=null;sessionStorage.removeItem('sms_token');$('editor').close();$('passwordDialog').close();$('content').replaceChildren();$('navigation').replaceChildren();$('formFields').replaceChildren();$('passwordForm').reset();$('loginForm').reset();$('loginPassword').type='password';$('togglePassword').textContent='Show';$('togglePassword').setAttribute('aria-label','Show password');selectPortal('admin');closeNav();$('shell').classList.add('hidden');$('login').classList.remove('hidden');}
+function signOutLocal(){token=null;currentUser=null;modules=[];cache={};records=[];currentModule=null;editId=null;writeSession(null);$('editor').close?.();$('passwordDialog').close?.();$('content').replaceChildren();$('navigation').replaceChildren();$('formFields').replaceChildren();$('passwordForm').reset();$('loginForm').reset();$('loginPassword').type='password';$('togglePassword').textContent='Show';$('togglePassword').setAttribute('aria-label','Show password');selectPortal('admin');closeNav();$('shell').classList.add('hidden');$('login').classList.remove('hidden');}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.add('hidden'),3500)}
 function closeNav(){$('sidebar').classList.remove('open');$('overlay').classList.add('hidden')}
 $('menuToggle').onclick=()=>{$('sidebar').classList.add('open');$('overlay').classList.remove('hidden')};$('closeNav').onclick=closeNav;$('overlay').onclick=closeNav;
 $('logout').onclick=async()=>{try{await api('/auth/logout',{method:'POST'})}finally{signOutLocal()}};
-$('loginForm').onsubmit=async e=>{e.preventDefault();$('loginError').textContent='';const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;try{const data=await api('/auth/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});token=data.token;sessionStorage.setItem('sms_token',token);await boot(data.user)}catch(err){$('loginError').textContent=err.message}finally{btn.disabled=false}};
+$('loginForm').onsubmit=async e=>{e.preventDefault();if(!connectionReady||connecting)return;$('loginError').textContent='';const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;try{const data=await api('/auth/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});token=data.token;writeSession(token);await boot(data.user)}catch(err){$('loginError').textContent=err.message}finally{btn.disabled=!connectionReady}};
 async function boot(user){currentUser=user;cache={};records=[];$('roleLabel').textContent=roles[user.role]||user.role;$('profileAvatar').textContent=$('topAvatar').textContent=user.username[0].toUpperCase();modules=await api('/modules');$('username').textContent=user.username;$('login').classList.add('hidden');$('shell').classList.remove('hidden');$('currentDate').textContent=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});const order=['students','classes','staff','terms','subjects','class_register','attendance','fees','exams','formal_exams','report_cards','timetable','accounts'];$('navigation').innerHTML=[{slug:'dashboard',label:'Overview',icon:'dashboard'},...order.map(s=>navModules().find(m=>m.slug===s)).filter(Boolean)].map(m=>'<button class="nav-item" data-nav="'+m.slug+'">'+icon(m.icon)+esc(m.label)+'</button>').join('');await go('dashboard')}
 $('navigation').onclick=e=>{const btn=e.target.closest('[data-nav]');if(btn)go(btn.dataset.nav)};
 async function go(slug){if(slug!=='dashboard'&&!navModules().some(m=>m.slug===slug))return;active=slug;currentModule=null;closeNav();document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===slug));$('breadcrumb').textContent=slug==='dashboard'?'Overview':navModules().find(m=>m.slug===slug).label;$('content').innerHTML='<div class="empty">Loading…</div>';try{if(slug==='dashboard')await dashboard();else if(slug==='class_register')await academicPage('register');else if(slug==='report_cards')await academicPage('report');else if(slug==='formal_exams')await examinationPage();else await loadModule(slug)}catch(err){if(active===slug&&currentUser)$('content').innerHTML='<div class="panel empty">'+esc(err.message)+'</div>'}}
@@ -89,7 +108,32 @@ async function removeRecord(id){if(!currentModule?.can_delete)return;if(!confirm
 $('passwordTrigger').onclick=()=>{$('passwordForm').reset();$('passwordError').textContent='';$('passwordDialog').showModal()};
 $('closePassword').onclick=()=>$('passwordDialog').close();
 $('passwordForm').onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('[type=submit]');btn.disabled=true;try{await api('/auth/password',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});signOutLocal();toast('Password updated. Sign in again.')}catch(err){$('passwordError').textContent=err.message}finally{btn.disabled=false}};
-(async()=>{try{const health=await api('/health');demoMode=health.demo===true;applySchoolProfile(health.school);if(demoMode){$('demoInfo').classList.remove('hidden');$('demoBanner').classList.remove('hidden')}if(token){await boot(await api('/auth/me'));return}}catch{}signOutLocal()})();
+async function connectSchool(){
+  if(connecting)return;
+  connecting=true;connectionReady=false;
+  const panel=$('connectionPanel'),message=$('connectionMessage'),retry=$('connectionRetry'),btn=$('signInButton');
+  panel.classList.remove('hidden');panel.classList.remove('connection-failed');retry.classList.add('hidden');message.textContent='Connecting to the school server…';btn.disabled=true;
+  const slow=setTimeout(()=>{message.textContent='The server may be waking up. Please wait a little longer…'},6000);
+  try{
+    const health=await api('/health');
+    if(health?.status!=='ok')throw new Error('Server not ready');
+    clearTimeout(slow);
+    demoMode=health.demo===true;applySchoolProfile(health.school);
+    $('demoInfo').classList.toggle('hidden',!demoMode);$('demoBanner').classList.toggle('hidden',!demoMode);
+    connectionReady=true;
+    if(token){
+      message.textContent='Restoring your session…';
+      try{await boot(await api('/auth/me'));}catch{signOutLocal();}
+    }else if(demoMode&&!$('loginForm').elements.username.value){
+      $('loginForm').elements.username.value=$('loginForm').elements.portal.value;
+    }
+    panel.classList.add('hidden');btn.disabled=false;
+  }catch{
+    panel.classList.add('connection-failed');message.textContent='The server has not responded yet. Check your connection and retry.';retry.textContent='Retry connection';retry.classList.remove('hidden');
+  }finally{clearTimeout(slow);connecting=false;}
+}
+$('connectionRetry').onclick=e=>{e.preventDefault();connectSchool()};
+connectSchool();
 
 // Academic workflows use the same authorized records as the standard module editor.
 const attendanceStatuses=['Present','Absent','Late','Excused'];

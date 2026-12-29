@@ -17,13 +17,15 @@ async def lifespan(app):
     init_db()
     yield
 
-app=FastAPI(title=SCHOOL_NAME+' — School Management System',version='0.4.0',lifespan=lifespan)
+app=FastAPI(title=SCHOOL_NAME+' — School Management System',version='0.4.1',lifespan=lifespan)
 origins=[s.strip() for s in os.environ.get('SMS_CORS_ORIGINS','').split(',') if s.strip()]
 @app.middleware('http')
 async def protect_api_cache(request,call_next):
     response=await call_next(request)
     if request.url.path.startswith('/api/'):
         response.headers['Cache-Control']='no-store'
+    elif request.url.path in ('/','/index.html'):
+        response.headers['Cache-Control']='no-cache, must-revalidate'
     return response
 
 if origins: app.add_middleware(CORSMiddleware,allow_origins=origins,allow_methods=['GET','POST','PUT','DELETE'],allow_headers=['Authorization','Content-Type'])
