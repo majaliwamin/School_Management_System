@@ -1,0 +1,26 @@
+# Phase 2 — role permissions
+
+All authorization is applied on the API, independent of web or Flutter UI controls.
+
+| Role | Read | Create/update/delete | Record scope |
+|---|---|---|---|
+| Administrator | All modules, including accounts | All school records; account create/edit/deactivate/reset (no hard delete) | Entire school |
+| Headteacher | All school modules; not accounts | Students, classes, staff, attendance, assessments, timetable | Entire school; fees read-only |
+| Teacher | Classes, learner directory, attendance, assessments, timetable | Attendance and assessments | Assigned classes; teachers only see associated timetable staff names |
+| Bursar | Classes, learner directory, fees | Fees | Entire school; no student contact fields |
+| Student | Own enrolment, attendance, assessments, fees, class/timetable | None | One linked learner |
+| Parent/guardian | Linked learner enrolment, attendance, assessments, fees, class/timetable | None | One or more linked learners |
+
+Admin creates a username, selects a role, supplies a password of at least 12 characters, and assigns classes for teachers or learners for students/parents. Student accounts require exactly one learner. Parent accounts may link several. Admins can disable accounts and reset passwords. Changing username, role, status, scope or password revokes existing sessions for that account. Account changes are audited. An administrator cannot demote or deactivate their own account; accounts are deactivated instead of hard deleted.
+
+Passwords are stored only as salted PBKDF2-HMAC-SHA256 hashes. Public API results never return hashes or passwords. The API filters restricted lists and dashboards and checks both the original and requested target record when a teacher edits an attendance/result record. Student/parent/teacher/bursar student directory responses omit guardian and phone fields. Account assignments use foreign keys. API responses are marked no-store.
+
+Teacher access is class-based, not subject- or period-specific. There is no multi-school tenancy, parental identity verification, password recovery by email, MFA or distributed login throttling yet. These remain required considerations before production deployment.
+
+## Demo sign-in
+
+All six fictional demo roles use the same password `SchoolDemo!2026`: `admin`, `headteacher`, `teacher`, `bursar`, `student`, `parent`. Admin can create additional accounts. Demo data is prohibited when SMS_DEMO_MODE=0. Use a separate clean production database and a unique secret.
+
+## Validation
+
+The five Phase 1 smoke tests and eight new authorization integration tests pass. Tests cover role catalog, tenant-like per-learner scope (within one school), cross-class writes, read-only restrictions, account creation, assignment validation, session revocation, deactivation, self-demotion protection and password rotation. The database migration was exercised against an actual Phase 1 database; existing student records survived, and repeated initialization was idempotent. Native Flutter compilation and visual browser testing remain unverified because neither SDK nor functional Chromium binary is available.
