@@ -31,7 +31,7 @@ class SchoolTest(unittest.TestCase):
         self.assertEqual(self.call('/auth/login','POST',{'username':'admin','password':'bad'})[0],401)
         self.assertEqual(self.auth('/auth/me')[0],200)
     def test_02_catalog_dashboard(self):
-        status,data=self.auth('/modules');self.assertEqual(len(data),8)
+        status,data=self.auth('/modules');self.assertEqual(len(data),10)
         self.assertEqual(status,200);self.assertEqual(self.auth('/dashboard')[1]['students'],12)
         for module in data: self.assertEqual(self.auth('/records/'+module['slug'])[0],200)
     def test_03_crud_and_duplicate(self):

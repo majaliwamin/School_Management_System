@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
+import 'academic.dart';
 
 void main() => runApp(const SchoolApp());
 final api=SchoolApi();
@@ -60,12 +61,14 @@ class _SchoolHomeState extends State<SchoolHome>{
   }
   void choose(int i){setState(()=>selected=i);}
   @override Widget build(BuildContext context){
-    final options=[{'slug':'dashboard','label':'Overview'},...modules];
+    final options=[{'slug':'dashboard','label':'Overview'},...modules,
+      if(modules.any((m)=>m['slug']=='attendance'&&m['can_write']==true)) {'slug':'class_register','label':'Class register'},
+      if(modules.any((m)=>m['slug']=='exams')) {'slug':'report_cards','label':'Report cards'}];
     final label=options[selected]['label'].toString();
     return LayoutBuilder(builder:(context,size){
       final wide=size.maxWidth>=840;
       final nav=ListView(children:[const Padding(padding:EdgeInsets.fromLTRB(18,24,18,20),child:Text('School Management',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold))),for(var i=0;i<options.length;i++)ListTile(leading:Icon(moduleIcon(options[i]['slug'].toString())),title:Text(options[i]['label'].toString()),selected:selected==i,onTap:(){choose(i);if(!wide)Navigator.pop(context);}),const Divider(),ListTile(title:Text('Signed in as ${api.user?['role']??''}'),dense:true),ListTile(leading:const Icon(Icons.lock_outline),title:const Text('Change password'),onTap:changePassword),ListTile(leading:const Icon(Icons.logout),title:const Text('Sign out'),onTap:logout)]);
-      final body=loading?const Center(child:CircularProgressIndicator()):error.isNotEmpty?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error),TextButton(onPressed:loadModules,child:const Text('Retry'))])):selected==0?const OverviewPage():ModulePage(key:ValueKey(options[selected]['slug']),module:modules[selected-1]);
+      final body=loading?const Center(child:CircularProgressIndicator()):error.isNotEmpty?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error),TextButton(onPressed:loadModules,child:const Text('Retry'))])):selected==0?const OverviewPage():['class_register','report_cards'].contains(options[selected]['slug'])?AcademicPage(key:ValueKey(options[selected]['slug']),api:api,register:options[selected]['slug']=='class_register'):ModulePage(key:ValueKey(options[selected]['slug']),module:modules[selected-1]);
       return Scaffold(appBar:AppBar(title:Text(label),actions:[if(wide)IconButton(onPressed:logout,tooltip:'Sign out',icon:const Icon(Icons.logout))]),drawer:wide?null:Drawer(child:nav),body:Row(children:[if(wide)SizedBox(width:240,child:Material(color:Colors.white,child:nav)),if(wide)const VerticalDivider(width:1),Expanded(child:body)]));
     });
   }
@@ -103,7 +106,7 @@ class _ModulePageState extends State<ModulePage>{
  bool get canWrite=>widget.module['can_write']==true;bool get canDelete=>widget.module['can_delete']==true;
  String get slug=>widget.module['slug'];List<Map<String,dynamic>> get fields=>List<Map<String,dynamic>>.from(widget.module['fields']);
  @override void initState(){super.initState();load();}
- Future<void> load() async{try{final next=await api.list('/records/$slug');final relationData=<String,List<Map<String,dynamic>>>{};for(final f in fields){final rel=f['relation'];if(rel!=null&&!relationData.containsKey(rel))relationData[rel]=await api.list('/records/$rel');}if(mounted)setState((){rows=next;relations=relationData;loading=false;error='';});}catch(e){if(mounted)setState((){error=e.toString();loading=false;});}}
+ Future<void> load() async{try{final next=await api.list('/records/$slug');final relationData=<String,List<Map<String,dynamic>>>{};for(final f in fields){final rel=f['relation']??f['choices_from'];if(rel!=null&&!relationData.containsKey(rel))relationData[rel]=await api.list('/records/$rel');}if(mounted)setState((){rows=next;relations=relationData;loading=false;error='';});}catch(e){if(mounted)setState((){error=e.toString();loading=false;});}}
  String relationName(Map<String,dynamic> r)=>r['name']?.toString()??'${r['first_name']} ${r['last_name']} · ${r['admission_no']}';
  String display(Map<String,dynamic> f,dynamic value){if(f['kind']=='multirelation'){final ids=(value as List?)??[];return (relations[f['relation']]??[]).where((r)=>ids.contains(r['id'])).map(relationName).join(', ');}if(f['relation']!=null){for(final r in relations[f['relation']]??[]){if(r['id'].toString()==value.toString())return relationName(r);}return '—';}return value?.toString()??'—';}
  Future<void> edit([Map<String,dynamic>? row]) async{
@@ -147,9 +150,10 @@ class _RecordEditorState extends State<RecordEditor>{
  }
  final initial=values[key] as String;final decoration=InputDecoration(labelText:f['label'],border:const OutlineInputBorder(),helperText:kind=='date'?'YYYY-MM-DD':kind=='time'?'HH:MM':null);
  String? validator(String? v)=>f['required']==true&&(v==null||v.trim().isEmpty)?'Required':null;
- if(kind=='select'||kind=='relation'){
+ if(kind=='select'||kind=='relation'||f['choices_from']!=null){
   final choices=<String,String>{};
-  if(kind=='relation'){for(final r in widget.relations[f['relation']]??[]){choices[r['id'].toString()]=widget.relationName(r);}}
+  if(f['choices_from']!=null){for(final r in widget.relations[f['choices_from']]??[]){if(r['status']=='Active'||r['name']==initial)choices[r['name'].toString()]=r['name'].toString();}}
+  else if(kind=='relation'){for(final r in widget.relations[f['relation']]??[]){choices[r['id'].toString()]=widget.relationName(r);}}
   else{for(final o in f['options']){choices[o.toString()]=o.toString();}}
   return DropdownButtonFormField<String>(value:choices.containsKey(initial)?initial:null,isExpanded:true,decoration:decoration,items:choices.entries.map((x)=>DropdownMenuItem(value:x.key,child:Text(x.value,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>values[key]=v??'',validator:kind=='password'?(v)=>((widget.row==null||(v??'').isNotEmpty)&&(v??'').length<12)?'At least 12 characters':null:validator,onSaved:(v)=>values[key]=v??'');
  }

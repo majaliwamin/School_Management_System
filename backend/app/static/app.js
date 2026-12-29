@@ -5,6 +5,11 @@ const esc=(s)=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 const localDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const money=n=>'MWK '+Number(n).toLocaleString('en-MW',{maximumFractionDigits:2});
 let token=sessionStorage.getItem('sms_token'), modules=[], active='dashboard', cache={}, records=[], editId=null, currentModule=null, currentUser=null, demoMode=false;
+const academicViews=[
+  {slug:'class_register',label:'Class register',icon:'attendance',allowed:()=>modules.some(m=>m.slug==='attendance'&&m.can_write)},
+  {slug:'report_cards',label:'Report cards',icon:'exams',allowed:()=>modules.some(m=>m.slug==='exams')}
+];
+const navModules=()=>[...modules,...academicViews.filter(m=>m.allowed())];
 const roles={admin:'Administrator',headteacher:'Headteacher',teacher:'Teacher',bursar:'Bursar',student:'Student',parent:'Parent / guardian'};
 function selectPortal(role, fillUsername=true){
   if(!roles[role])return;
@@ -32,9 +37,9 @@ function closeNav(){$('sidebar').classList.remove('open');$('overlay').classList
 $('menuToggle').onclick=()=>{$('sidebar').classList.add('open');$('overlay').classList.remove('hidden')};$('closeNav').onclick=closeNav;$('overlay').onclick=closeNav;
 $('logout').onclick=async()=>{try{await api('/auth/logout',{method:'POST'})}finally{signOutLocal()}};
 $('loginForm').onsubmit=async e=>{e.preventDefault();$('loginError').textContent='';const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;try{const data=await api('/auth/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});token=data.token;sessionStorage.setItem('sms_token',token);await boot(data.user)}catch(err){$('loginError').textContent=err.message}finally{btn.disabled=false}};
-async function boot(user){currentUser=user;cache={};records=[];$('roleLabel').textContent=roles[user.role]||user.role;$('profileAvatar').textContent=$('topAvatar').textContent=user.username[0].toUpperCase();modules=await api('/modules');$('username').textContent=user.username;$('login').classList.add('hidden');$('shell').classList.remove('hidden');$('currentDate').textContent=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});const order=['students','classes','staff','attendance','fees','exams','timetable','accounts'];$('navigation').innerHTML=[{slug:'dashboard',label:'Overview',icon:'dashboard'},...order.map(s=>modules.find(m=>m.slug===s)).filter(Boolean)].map(m=>'<button class="nav-item" data-nav="'+m.slug+'">'+icon(m.icon)+esc(m.label)+'</button>').join('');await go('dashboard')}
+async function boot(user){currentUser=user;cache={};records=[];$('roleLabel').textContent=roles[user.role]||user.role;$('profileAvatar').textContent=$('topAvatar').textContent=user.username[0].toUpperCase();modules=await api('/modules');$('username').textContent=user.username;$('login').classList.add('hidden');$('shell').classList.remove('hidden');$('currentDate').textContent=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});const order=['students','classes','staff','terms','subjects','class_register','attendance','fees','exams','report_cards','timetable','accounts'];$('navigation').innerHTML=[{slug:'dashboard',label:'Overview',icon:'dashboard'},...order.map(s=>navModules().find(m=>m.slug===s)).filter(Boolean)].map(m=>'<button class="nav-item" data-nav="'+m.slug+'">'+icon(m.icon)+esc(m.label)+'</button>').join('');await go('dashboard')}
 $('navigation').onclick=e=>{const btn=e.target.closest('[data-nav]');if(btn)go(btn.dataset.nav)};
-async function go(slug){active=slug;closeNav();document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===slug));$('breadcrumb').textContent=slug==='dashboard'?'Overview':modules.find(m=>m.slug===slug).label;$('content').innerHTML='<div class="empty">Loading…</div>';try{if(slug==='dashboard')await dashboard();else await loadModule(slug)}catch(err){$('content').innerHTML='<div class="panel empty">'+esc(err.message)+'</div>'}}
+async function go(slug){if(slug!=='dashboard'&&!navModules().some(m=>m.slug===slug))return;active=slug;currentModule=null;closeNav();document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===slug));$('breadcrumb').textContent=slug==='dashboard'?'Overview':navModules().find(m=>m.slug===slug).label;$('content').innerHTML='<div class="empty">Loading…</div>';try{if(slug==='dashboard')await dashboard();else if(slug==='class_register')await academicPage('register');else if(slug==='report_cards')await academicPage('report');else await loadModule(slug)}catch(err){if(active===slug&&currentUser)$('content').innerHTML='<div class="panel empty">'+esc(err.message)+'</div>'}}
 $('content').onclick=e=>{const goto=e.target.closest('[data-go]');if(goto)go(goto.dataset.go);const add=e.target.closest('[data-add]');if(add)openEditor();const edit=e.target.closest('[data-edit]');if(edit)openEditor(Number(edit.dataset.edit));const del=e.target.closest('[data-delete]');if(del)removeRecord(Number(del.dataset.delete));}
 function stat(label,value,sub,type){return '<div class="stat"><div class="stat-top">'+esc(label)+'<div class="stat-icon">'+icon(type)+'</div></div><div class="stat-value">'+esc(value)+'</div><div class="stat-sub">'+esc(sub)+'</div></div>'}
 async function dashboard(){
@@ -53,16 +58,16 @@ if(d.fees){const pct=d.fees.due?Math.round(d.fees.paid/d.fees.due*100):0;panels.
 if(d.lessons)panels.push('<section class="panel"><div class="panel-heading"><h2>Today’s timetable</h2><button class="text-link" data-go="timetable">Full timetable →</button></div>'+(d.lessons.length?d.lessons.map(l=>'<div class="lesson"><div class="lesson-time">'+esc(l.start_time)+'<small>'+esc(l.end_time)+'</small></div><div class="lesson-subject">'+esc(l.subject)+'<small>'+esc(l.teacher_name)+' · '+esc(l.room)+'</small></div><span class="pill">'+esc(l.class_name)+'</span></div>').join(''):'<div class="empty small">No lessons scheduled today.</div>')+'</section>');
 if(d.class_sizes)panels.push('<section class="panel"><div class="panel-heading"><h2>Class enrolment</h2><button class="text-link" data-go="classes">View classes →</button></div>'+(d.class_sizes.length?d.class_sizes.map(c=>'<div class="class-progress"><div class="class-label"><b>'+esc(c.name)+'</b><span>'+c.students+' / '+c.capacity+'</span></div><div class="progress"><span style="width:'+Math.min(100,c.students/c.capacity*100)+'%"></span></div></div>').join(''):'<div class="empty small">No classes yet.</div>')+'</section>');
 const title=scoped?(d.role==='teacher'?'Class overview':'Learner overview'):d.role==='bursar'?'Finance overview':'School overview';
-const writable=modules.find(m=>m.can_write);
+const writable=modules.find(m=>m.slug==='students'&&m.can_write)||modules.find(m=>m.can_write);
 $('content').innerHTML='<div class="page-heading"><div><h1>'+title+'</h1><p>'+esc(roles[d.role])+' · '+(scoped?'Assigned records only':'School workspace')+'</p></div>'+(writable?'<button class="primary" data-go="'+writable.slug+'">Open '+esc(writable.label)+'</button>':'')+'</div><div class="stats">'+cards.join('')+'</div><div class="dashboard-grid">'+panels.join('')+'</div>';
 }
-const descriptions={students:'Manage admissions, guardians and enrolment status.',classes:'Organize class groups, rooms and capacity.',staff:'Manage school personnel and departments.',attendance:'Record and review daily learner attendance.',fees:'Track term fees, collected amounts and balances.',exams:'Record assessment scores and maximum marks.',timetable:'Schedule lessons by class, teacher and room.',accounts:'Manage user roles, linked learners, assigned classes and account status.'};
+const descriptions={terms:'Configure non-overlapping term dates for academic reports.',subjects:'Manage the subjects available for assessments and lessons.',students:'Manage admissions, guardians and enrolment status.',classes:'Organize class groups, rooms and capacity.',staff:'Manage school personnel and departments.',attendance:'Record and review daily learner attendance.',fees:'Track term fees, collected amounts and balances.',exams:'Record assessment scores and maximum marks.',timetable:'Schedule lessons by class, teacher and room.',accounts:'Manage user roles, linked learners, assigned classes and account status.'};
 function relationLabel(slug,id){const row=(cache[slug]||[]).find(r=>r.id===Number(id));if(!row)return '—';return row.first_name?row.first_name+' '+row.last_name+' · '+row.admission_no:row.name;}
 function display(f,val){if(f.kind==='multirelation')return (val||[]).map(id=>relationLabel(f.relation,id)).join(', ')||'—';if(f.relation)return relationLabel(f.relation,val);if(f.key.startsWith('amount_'))return money(val);return val??'—'}
 function cell(f,val){const v=display(f,val);if(f.key==='status')return '<span class="pill '+(['Absent','Inactive'].includes(v)?'red':(['Late','Excused','Transferred'].includes(v)?'warn':''))+'">'+esc(v)+'</span>';return esc(v)}
 async function loadModule(slug){
  const m=modules.find(m=>m.slug===slug);const next=await api('/records/'+slug);
- const related={};await Promise.all([...new Set(m.fields.filter(f=>f.relation).map(f=>f.relation))].map(async r=>{related[r]=await api('/records/'+r)}));
+ const related={};await Promise.all([...new Set(m.fields.map(f=>f.relation||f.choices_from).filter(Boolean))].map(async r=>{related[r]=await api('/records/'+r)}));
  if(active!==slug||!currentUser)return;currentModule=m;records=next;cache={...cache,...related,[slug]:records};
  const visible=m.fields.filter(f=>!f.sensitive);
  $('content').innerHTML='<div class="page-heading"><div><h1>'+esc(m.label)+'</h1><p>'+esc(m.can_write?descriptions[slug]:'View records within your permitted scope.')+'</p></div>'+(m.can_write?'<button class="primary" data-add>＋ Add '+esc(m.singular)+'</button>':'<span class="pill">Read only</span>')+'</div><section class="panel table-panel"><div class="toolbar"><input id="search" class="search" type="search" placeholder="Search '+esc(m.label.toLowerCase())+'..." aria-label="Search records"><span class="subtle" id="recordCount"></span></div><div class="table-scroll"><table class="records"><thead><tr>'+visible.map(f=>'<th>'+esc(f.label)+'</th>').join('')+(slug==='fees'?'<th>Balance (MWK)</th>':'')+(slug==='exams'?'<th>Percentage</th>':'')+(m.can_write?'<th>Actions</th>':'')+'</tr></thead><tbody id="recordRows"></tbody></table></div></section>'; $('search').oninput=renderRows;renderRows();
@@ -70,7 +75,7 @@ async function loadModule(slug){
 function renderRows(){let query=$('search').value.toLowerCase(), visible=currentModule.fields.filter(f=>!f.sensitive);let filtered=records.filter(r=>visible.some(f=>String(display(f,r[f.key])).toLowerCase().includes(query)));$('recordCount').textContent=filtered.length+' of '+records.length+' records';$('recordRows').innerHTML=filtered.map(r=>'<tr>'+visible.map(f=>'<td>'+cell(f,r[f.key])+'</td>').join('')+(active==='fees'?'<td>'+esc(money(r.amount_due-r.amount_paid))+'</td>':'')+(active==='exams'?'<td>'+Math.round(r.score/r.max_score*100)+'%</td>':'')+(currentModule.can_write?'<td><div class="actions"><button class="row-btn" data-edit="'+r.id+'">Edit</button>'+(currentModule.can_delete?'<button class="row-btn delete" data-delete="'+r.id+'">Delete</button>':'')+'</div></td>':'')+'</tr>').join('')||'<tr><td colspan="'+(visible.length+2)+'" class="empty">No matching records.</td></tr>'}
 function closeEditor(){$('editor').close();$('recordForm').reset();$('formFields').replaceChildren()};$('closeEditor').onclick=closeEditor;$('cancelEditor').onclick=closeEditor;
 function openEditor(id=null){if(!currentModule?.can_write)return;editId=id;let r=records.find(x=>x.id===id)||{};$('dialogTitle').textContent=(id?'Edit ':'Add ')+currentModule.singular;$('formError').textContent='';$('formFields').innerHTML='';
-for(const f of currentModule.fields){const lab=document.createElement('label');lab.textContent=f.label+(f.required?' *':'');let input;if(f.kind==='select'||f.kind==='relation'||f.kind==='multirelation'){input=document.createElement('select');if(f.kind==='multirelation'){input.multiple=true;input.size=5}else input.add(new Option('Select…',''));let options=f.relation?(cache[f.relation]||[]).map(x=>[String(x.id),relationLabel(f.relation,x.id)]):f.options.map(x=>[x,x]);for(const [value,text] of options)input.add(new Option(text,value));}else{input=document.createElement('input');input.type=({integer:'number',number:'number',date:'date',time:'time',email:'email',password:'password'})[f.kind]||'text';if(f.kind==='number')input.step='0.01';if(f.kind==='integer')input.step='1';if(f.minimum!==null)input.min=f.minimum;if(f.maximum!==null)input.max=f.maximum;input.maxLength=250;}
+for(const f of currentModule.fields){const lab=document.createElement('label');lab.textContent=f.label+(f.required?' *':'');let input;if(f.kind==='select'||f.kind==='relation'||f.kind==='multirelation'||f.choices_from){input=document.createElement('select');if(f.kind==='multirelation'){input.multiple=true;input.size=5}else input.add(new Option('Select…',''));let options=f.choices_from?(cache[f.choices_from]||[]).filter(x=>x.status==='Active'||x.name===r[f.key]).map(x=>[x.name,x.name]):f.relation?(cache[f.relation]||[]).map(x=>[String(x.id),relationLabel(f.relation,x.id)]):f.options.map(x=>[x,x]);for(const [value,text] of options)input.add(new Option(text,value));}else{input=document.createElement('input');input.type=({integer:'number',number:'number',date:'date',time:'time',email:'email',password:'password'})[f.kind]||'text';if(f.kind==='number')input.step='0.01';if(f.kind==='integer')input.step='1';if(f.minimum!==null)input.min=f.minimum;if(f.maximum!==null)input.max=f.maximum;input.maxLength=250;}
 input.name=f.key;input.required=f.required||(f.kind==='password'&&!id);if(f.kind==='password'){input.minLength=12;input.autocomplete='new-password'}if(f.kind==='multirelation'){for(const option of input.options)option.selected=(r[f.key]||[]).includes(Number(option.value));}else input.value=r[f.key]??(f.kind==='date'?localDate():'');lab.append(input);$('formFields').append(lab);}
 if(active==='accounts'){const form=$('recordForm'),role=form.elements.role;
  const sync=()=>{for(const [name,allowed] of [['class_ids',role.value==='teacher'],['student_ids',['student','parent'].includes(role.value)]]){const select=form.elements[name];select.disabled=!allowed;select.parentElement.classList.toggle('hidden',!allowed);if(!allowed)for(const o of select.options)o.selected=false;}};
@@ -82,3 +87,67 @@ $('passwordTrigger').onclick=()=>{$('passwordForm').reset();$('passwordError').t
 $('closePassword').onclick=()=>$('passwordDialog').close();
 $('passwordForm').onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('[type=submit]');btn.disabled=true;try{await api('/auth/password',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});signOutLocal();toast('Password updated. Sign in again.')}catch(err){$('passwordError').textContent=err.message}finally{btn.disabled=false}};
 (async()=>{try{const health=await api('/health');demoMode=health.demo===true;if(demoMode){$('demoInfo').classList.remove('hidden');$('demoBanner').classList.remove('hidden')}if(token){await boot(await api('/auth/me'));return}}catch{}signOutLocal()})();
+
+// Academic workflows use the same authorized records as the standard module editor.
+const attendanceStatuses=['Present','Absent','Late','Excused'];
+async function academicPage(kind){
+ const register=kind==='register', slug=register?'class_register':'report_cards';
+ const [people,terms]=await Promise.all([api('/records/'+(register?'classes':'students')),register?Promise.resolve([]):api('/records/terms')]);
+ if(active!==slug||!currentUser)return;
+ const options=(items,name)=>items.map(r=>'<option value="'+Number(r.id)+'">'+esc(name(r))+'</option>').join('');
+ $('content').innerHTML='<div class="page-heading"><div><h1>'+(register?'Class attendance register':'Learner report cards')+'</h1><p>'+(register?'Mark an entire class for a selected day. Unmarked learners stay unmarked.':'View a learner’s recorded marks and attendance for an academic term.')+'</p></div></div>'+
+ '<section class="panel academic-controls"><form id="academicFilters"><label>'+(register?'Class':'Learner')+'<select name="person" required><option value="">Select…</option>'+options(people,r=>register?r.name:r.first_name+' '+r.last_name+' · '+r.admission_no)+'</select></label>'+
+ (register?'<label>Date<input name="date" type="date" required value="'+localDate()+'"></label>':'<label>Academic term<select name="term" required><option value="">Select…</option>'+options(terms,r=>r.academic_year+' · '+r.name)+'</select></label>')+
+ '<button class="primary" type="submit">'+(register?'Load register':'View report')+'</button></form><p id="academicError" class="error" role="alert"></p></section><div id="academicResult"></div>';
+ const filters=$('academicFilters'),result=$('academicResult');
+ if(people.length===1)filters.elements.person.value=people[0].id;
+ if(!register){const today=localDate(),term=terms.find(t=>t.start_date<=today&&today<=t.end_date);if(term||terms.length===1)filters.elements.term.value=(term||terms[0]).id;}
+ filters.onchange=()=>{result.replaceChildren();$('academicError').textContent='';};
+ filters.onsubmit=async e=>{
+   e.preventDefault();
+   const f=new FormData(filters),btn=filters.querySelector('button');btn.disabled=true;result.innerHTML='<div class="panel empty">Loading…</div>';$('academicError').textContent='';
+   for(const control of filters.elements)control.disabled=true;
+   try{
+     const path=register?'/academic/register?class_id='+encodeURIComponent(f.get('person'))+'&date='+encodeURIComponent(f.get('date')):'/academic/report?student_id='+encodeURIComponent(f.get('person'))+'&term_id='+encodeURIComponent(f.get('term'));
+     const data=await api(path);
+     if(active!==slug||!result.isConnected||!currentUser)return;
+     if(register)renderRegister(data,result);else renderReport(data,result);
+   }catch(err){if(result.isConnected){result.replaceChildren();$('academicError').textContent=err.message;}}
+   finally{for(const control of filters.elements)control.disabled=false;}
+ };
+}
+function renderRegister(data,result){
+ const rows=data.records;
+ if(!rows.length){result.innerHTML='<section class="panel empty">No active learners in this class.</section>';return;}
+ result.innerHTML='<section class="panel table-panel"><form id="registerForm"><div class="toolbar"><span class="subtle" id="markCount"></span><button type="button" id="markPresent" class="row-btn">Mark unmarked present</button></div><div class="table-scroll"><table class="records"><thead><tr><th>Learner</th><th>Status</th><th>Note (optional)</th></tr></thead><tbody>'+
+ rows.map(r=>'<tr data-student="'+Number(r.student_id)+'"><td><b>'+esc(r.first_name+' '+r.last_name)+'</b><div class="subtle">'+esc(r.admission_no)+'</div></td><td><label class="register-field"><select class="mark-status" aria-label="Attendance for '+esc(r.first_name+' '+r.last_name)+'"><option value="">Unmarked</option>'+attendanceStatuses.map(status=>'<option value="'+status+'"'+(r.status===status?' selected':'')+'>'+status+'</option>').join('')+'</select></label></td><td><label class="register-field"><input class="mark-note" aria-label="Note for '+esc(r.first_name+' '+r.last_name)+'" maxlength="250" value="'+esc(r.note??'')+'"></label></td></tr>').join('')+
+ '</tbody></table></div><div class="toolbar"><p class="error" id="registerError" role="alert"></p><button class="primary" type="submit">Save marked attendance</button></div></form></section>';
+ const form=$('registerForm'),updateCount=()=>{$('markCount').textContent=[...form.querySelectorAll('.mark-status')].filter(s=>s.value).length+' / '+rows.length+' marked'};
+ form.onchange=updateCount;updateCount();
+ $('markPresent').onclick=()=>{for(const field of form.querySelectorAll('.mark-status'))if(!field.value)field.value='Present';updateCount()};
+ form.onsubmit=async e=>{
+   e.preventDefault();const btn=form.querySelector('[type=submit]');btn.disabled=true;$('registerError').textContent='';
+   // Unmarked entries are not saved or treated as absences. Existing marks cannot be erased here.
+   const marks=[...form.querySelectorAll('[data-student]')].map(tr=>({student_id:Number(tr.dataset.student),status:tr.querySelector('.mark-status').value,note:tr.querySelector('.mark-note').value}));
+   if(rows.some(r=>r.status&&!marks.find(m=>m.student_id===r.student_id).status)){$('registerError').textContent='Use Attendance records to remove an existing mark.';btn.disabled=false;return}
+   const records=marks.filter(m=>m.status);
+   if(!records.length){$('registerError').textContent='Mark at least one learner.';btn.disabled=false;return}
+   for(const field of form.elements)field.disabled=true;
+   for(const field of $('academicFilters').elements)field.disabled=true;
+   try{const saved=await api('/academic/register',{method:'PUT',body:JSON.stringify({class_id:data.class_id,date:data.date,records})});if(active==='class_register'&&result.isConnected){renderRegister(saved,result);toast('Attendance register saved');}}
+   catch(err){if(form.isConnected)$('registerError').textContent=err.message}
+   finally{if(form.isConnected)for(const field of form.elements)field.disabled=false;if(result.isConnected)for(const field of $('academicFilters').elements)field.disabled=false;}
+ };
+}
+function renderReport(d,result){
+ const s=d.student,t=d.term,a=d.attendance,pct=n=>n===null?'Not recorded':n+'%';
+ result.innerHTML='<div class="report-actions"><button class="primary" id="printReport">Print / Save PDF</button></div><article class="panel report-card" id="printableReport">'+
+ '<header class="report-header"><div><p class="subtle">School Management System</p><h2>Academic term report</h2><p>'+esc(t.academic_year+' · '+t.name)+'</p><p class="subtle">'+esc(t.start_date)+' to '+esc(t.end_date)+'</p></div><div class="report-summary"><span class="subtle">Overall recorded marks</span><strong>'+esc(pct(d.overall_percentage))+'</strong></div></header>'+
+ '<div class="report-identity"><div><span class="subtle">Learner</span><b>'+esc(s.first_name+' '+s.last_name)+'</b></div><div><span class="subtle">Admission no.</span><b>'+esc(s.admission_no)+'</b></div><div><span class="subtle">Current class</span><b>'+esc(s.class_name)+'</b></div></div>'+
+ '<h3>Subject achievement</h3><div class="table-scroll"><table class="records"><thead><tr><th>Subject</th><th>Assessments</th><th>Marks obtained</th><th>Maximum marks</th><th>Percentage</th></tr></thead><tbody>'+
+ (d.subjects.length?d.subjects.map(s=>'<tr><td>'+esc(s.subject)+'</td><td>'+s.assessments+'</td><td>'+esc(s.score)+'</td><td>'+esc(s.max_score)+'</td><td><b>'+esc(pct(s.percentage))+'</b></td></tr>').join(''):'<tr><td colspan="5" class="empty">No assessments recorded for this term.</td></tr>')+
+ '</tbody></table></div><p class="subtle">Percentages use total marks obtained divided by total maximum marks. No marks are assumed for missing assessments.</p>'+
+ '<h3>Attendance</h3><div class="report-attendance">'+attendanceStatuses.map(s=>'<div><span class="subtle">'+s+'</span><b>'+a[s]+'</b></div>').join('')+'<div><span class="subtle">Marked days</span><b>'+a.marked_days+'</b></div><div><span class="subtle">Attendance rate</span><b>'+pct(a.percentage)+'</b></div></div><p class="subtle">Present and late days count as attended. Rate is based on marked days only, including excused days in the denominator.</p>'+
+ (demoMode?'<p class="subtle">Demonstration report — fictional learner records.</p>':'')+'</article>';
+ $('printReport').onclick=()=>window.print();
+}

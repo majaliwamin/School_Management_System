@@ -60,6 +60,15 @@ def init_db():
                     con.execute('UPDATE users SET password_hash=? WHERE id=?',(password_hash(DEMO_PASSWORD),row['id']))
                     con.execute('DELETE FROM sessions WHERE user_id=?',(row['id'],))
             con.execute("INSERT INTO app_meta VALUES('demo_simple_password_v1','yes')")
+        # Upgrade legacy subject labels without modifying historical results or lessons.
+        if not con.execute("SELECT 1 FROM app_meta WHERE key='academic_catalog_v1'").fetchone():
+            con.execute("INSERT OR IGNORE INTO subjects(name,status) SELECT subject,'Active' FROM exams UNION SELECT subject,'Active' FROM timetable")
+            if demo and not con.execute('SELECT 1 FROM terms LIMIT 1').fetchone():
+                now=date.today()
+                con.execute('INSERT INTO terms(name,academic_year,start_date,end_date) VALUES(?,?,?,?)',
+                            ('Demo term',str(now.year),(now-timedelta(days=60)).isoformat(),(now+timedelta(days=30)).isoformat()))
+            con.execute("INSERT INTO app_meta VALUES('academic_catalog_v1','yes')")
+
 
 def seed_demo_roles(con):
     for role in ('headteacher','teacher','bursar','student','parent'):

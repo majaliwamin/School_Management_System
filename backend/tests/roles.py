@@ -22,7 +22,7 @@ class RoleTests(unittest.TestCase):
         status,_=smoke.SchoolTest.call('/auth/login','POST',{'username':'teacher','password':'tayob','portal':'unknown'})
         self.assertEqual(status,422)
     def test_catalog_permissions(self):
-        expected={'admin':8,'headteacher':7,'teacher':5,'bursar':3,'student':6,'parent':6}
+        expected={'admin':10,'headteacher':9,'teacher':7,'bursar':3,'student':8,'parent':8}
         for role,count in expected.items():
             code,modules=self.call(role,'/modules');self.assertEqual(code,200);self.assertEqual(len(modules),count)
             if role in ('student','parent'):self.assertTrue(all(not m['can_write'] for m in modules))
@@ -37,7 +37,7 @@ class RoleTests(unittest.TestCase):
         self.assertEqual(dashboard['students'],6);self.assertNotIn('fees',dashboard);self.assertNotIn('staff',dashboard)
         _,staff=self.call('teacher','/records/staff');self.assertTrue(all(set(s)=={'id','name'} for s in staff))
     def test_teacher_write_scope(self):
-        data={'student_id':3,'subject':'Security test','assessment':'Test','score':5,'max_score':10,'date':'2026-12-30'}
+        data={'student_id':3,'subject':'Mathematics','assessment':'Test','score':5,'max_score':10,'date':'2026-12-30'}
         self.assertEqual(self.call('teacher','/records/exams','POST',data)[0],404)
         data['student_id']=1
         status,row=self.call('teacher','/records/exams','POST',data); self.assertEqual(status,201);uid=row['id']

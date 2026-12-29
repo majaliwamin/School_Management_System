@@ -2,13 +2,13 @@
 from fastapi import HTTPException
 
 ROLES=('admin','headteacher','teacher','bursar','student','parent')
-ALL={'classes','students','staff','attendance','fees','exams','timetable'}
+ALL={'classes','students','staff','attendance','fees','exams','timetable','terms','subjects'}
 READ={
  'admin':ALL|{'accounts'}, 'headteacher':ALL,
- 'teacher':{'classes','students','attendance','exams','timetable'},
+ 'teacher':{'classes','students','attendance','exams','timetable','terms','subjects'},
  'bursar':{'classes','students','fees'},
- 'student':{'classes','students','attendance','fees','exams','timetable'},
- 'parent':{'classes','students','attendance','fees','exams','timetable'},
+ 'student':{'classes','students','attendance','fees','exams','timetable','terms','subjects'},
+ 'parent':{'classes','students','attendance','fees','exams','timetable','terms','subjects'},
 }
 WRITE={
  'admin':ALL|{'accounts'}, 'headteacher':ALL-{'fees'},
@@ -34,6 +34,7 @@ def scope(user, slug, alias=''):
         classes='SELECT DISTINCT class_id FROM students WHERE id IN ('+students+')'
         args=(uid,)
     else: return '0=1',()
+    if slug in ('terms','subjects'): return '1=1',()
     if slug=='classes': return p+'id IN ('+classes+')',args
     if slug=='students': return p+'id IN ('+students+')',args
     if slug in ('attendance','fees','exams'): return p+'student_id IN ('+students+')',args

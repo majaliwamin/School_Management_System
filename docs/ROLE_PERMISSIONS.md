@@ -1,15 +1,15 @@
-# Phase 2 — role permissions
+# Phase 3 — role permissions
 
 All authorization is applied on the API, independent of web or Flutter UI controls.
 
 | Role | Read | Create/update/delete | Record scope |
 |---|---|---|---|
 | Administrator | All modules, including accounts | All school records; account create/edit/deactivate/reset (no hard delete) | Entire school |
-| Headteacher | All school modules; not accounts | Students, classes, staff, attendance, assessments, timetable | Entire school; fees read-only |
-| Teacher | Classes, learner directory, attendance, assessments, timetable | Attendance and assessments | Assigned classes; teachers only see associated timetable staff names |
+| Headteacher | All school modules; not accounts | Students, classes, staff, attendance, assessments, timetable, academic terms, subjects | Entire school; fees read-only |
+| Teacher | Classes, learner directory, attendance, assessments, timetable, academic terms, subjects, reports | Attendance and assessments | Assigned classes; teachers only see associated timetable staff names |
 | Bursar | Classes, learner directory, fees | Fees | Entire school; no student contact fields |
-| Student | Own enrolment, attendance, assessments, fees, class/timetable | None | One linked learner |
-| Parent/guardian | Linked learner enrolment, attendance, assessments, fees, class/timetable | None | One or more linked learners |
+| Student | Own enrolment, attendance, assessments, fees, class/timetable, academic terms, subjects, reports | None | One linked learner |
+| Parent/guardian | Linked learner enrolment, attendance, assessments, fees, class/timetable, academic terms, subjects, reports | None | One or more linked learners |
 
 Admin creates a username, selects a role, supplies a password of at least 12 characters, and assigns classes for teachers or learners for students/parents. Student accounts require exactly one learner. Parent accounts may link several. Admins can disable accounts and reset passwords. Changing username, role, status, scope or password revokes existing sessions for that account. Account changes are audited. An administrator cannot demote or deactivate their own account; accounts are deactivated instead of hard deleted.
 
@@ -26,3 +26,7 @@ All six fictional demo roles use the same password `tayob`: `admin`, `headteache
 The five Phase 1 smoke tests and eight new authorization integration tests pass. Tests cover role catalog, tenant-like per-learner scope (within one school), cross-class writes, read-only restrictions, account creation, assignment validation, session revocation, deactivation, self-demotion protection and password rotation. The database migration was exercised against an actual Phase 1 database; existing student records survived, and repeated initialization was idempotent. Native Flutter compilation and visual browser testing remain unverified because neither SDK nor functional Chromium binary is available.
 
 The login page now shows a portal selector. In demo mode selecting a portal fills the corresponding demo username automatically; the shared password is `tayob`. The backend validates the optional portal against the account's actual role. Existing unmodified demo passwords are upgraded once; customized credentials are preserved. Production initialization still requires a unique administrator password of at least 12 characters and never seeds demo accounts.
+
+## Academic operations
+
+Admins and headteachers manage academic terms and subjects. Teachers, students and guardians can read the catalogue. The bulk attendance API requires attendance write permission and validates every learner against the selected active class roster before any changes. Report cards require assessment and attendance read permission and enforce linked-student or assigned-class scope; the bursar has no access. Reports use the selected term date range and current class, not historical class membership.

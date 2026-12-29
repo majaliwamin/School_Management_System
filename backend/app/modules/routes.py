@@ -54,6 +54,7 @@ def validate(m,data):
                 if kind=='email' and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',v): raise ValueError()
         except (ValueError,TypeError,InvalidOperation,OverflowError): raise HTTPException(422,f'Invalid {label}')
         clean[f['key']]=v
+    if m.slug=='terms' and clean['start_date']>clean['end_date']: raise HTTPException(422,'Term end date must be on or after start date')
     if m.slug=='fees':
         if clean['amount_paid']>clean['amount_due']: raise HTTPException(422,'Amount paid cannot exceed amount due')
         for key in ('amount_due','amount_paid'):
@@ -70,6 +71,25 @@ def check_timetable(con,m,row,record_id=0):
     if m.slug!='timetable': return
     clash=con.execute('SELECT id FROM timetable WHERE id!=? AND day=? AND start_time<? AND end_time>? AND (class_id=? OR teacher_id=? OR (room IS NOT NULL AND room=?))',(record_id,row['day'],row['end_time'],row['start_time'],row['class_id'],row['teacher_id'],row['room'])).fetchone()
     if clash: raise HTTPException(409,'Class, teacher or room already has a lesson at this time')
+
+def check_academic(con,m,row,record_id=0):
+    if m.slug=='terms':
+        if con.execute('SELECT 1 FROM terms WHERE id!=? AND start_date<=? AND end_date>=?',(record_id,row['end_date'],row['start_date'])).fetchone():
+            raise HTTPException(409,'Academic terms cannot overlap')
+    if m.slug=='subjects':
+        if con.execute('SELECT 1 FROM subjects WHERE id!=? AND lower(name)=lower(?)',(record_id,row['name'])).fetchone():
+            raise HTTPException(409,'Subject already exists')
+        previous=con.execute('SELECT name FROM subjects WHERE id=?',(record_id,)).fetchone()
+        if previous and previous['name']!=row['name'] and subject_used(con,previous['name']):
+            raise HTTPException(409,'Subject is in use. Archive it instead of renaming it.')
+    if m.slug in ('exams','timetable'):
+        old=con.execute(f'SELECT subject FROM {m.slug} WHERE id=?',(record_id,)).fetchone()
+        if old and old['subject']==row['subject']: return
+        if not con.execute("SELECT 1 FROM subjects WHERE name=? AND status='Active'",(row['subject'],)).fetchone():
+            raise HTTPException(422,'Select an active subject from the subject catalogue')
+
+def subject_used(con,name):
+    return bool(con.execute('SELECT 1 FROM exams WHERE subject=? UNION ALL SELECT 1 FROM timetable WHERE subject=? LIMIT 1',(name,name)).fetchone())
 
 def integrity_error(exc):
     if 'FOREIGN KEY' in str(exc): return HTTPException(409,'Related record does not exist or is still in use')
@@ -90,6 +110,7 @@ def create_record(slug: str,body:dict,user=Depends(current_user)):
             con.execute('BEGIN IMMEDIATE')
             check_write_scope(con,user,slug,row)
             check_timetable(con,m,row)
+            check_academic(con,m,row)
             cur=con.execute(f'INSERT INTO {m.slug} ({",".join(row)}) VALUES ({",".join("?" for _ in row)})',tuple(row.values()))
             id=cur.lastrowid
             con.execute('INSERT INTO audit_log(actor,action,module,record_id) VALUES(?,?,?,?)',(user['username'],'create',slug,id))
@@ -105,6 +126,7 @@ def update_record(slug:str,record_id:int,body:dict,user=Depends(current_user)):
             check_row(con,user,slug,record_id)
             check_write_scope(con,user,slug,row)
             check_timetable(con,m,row,record_id)
+            check_academic(con,m,row,record_id)
             cur=con.execute(f'UPDATE {m.slug} SET '+','.join(k+'=?' for k in row)+' WHERE id=?',(*row.values(),record_id))
             if not cur.rowcount: raise HTTPException(404,'Record not found')
             con.execute('INSERT INTO audit_log(actor,action,module,record_id) VALUES(?,?,?,?)',(user['username'],'update',slug,record_id))
@@ -118,6 +140,8 @@ def delete_record(slug:str,record_id:int,user=Depends(current_user)):
         with connect() as con:
             con.execute('BEGIN IMMEDIATE')
             check_row(con,user,slug,record_id)
+            if slug=='subjects' and subject_used(con,con.execute('SELECT name FROM subjects WHERE id=?',(record_id,)).fetchone()['name']):
+                raise HTTPException(409,'Subject is in use. Archive it instead.')
             cur=con.execute(f'DELETE FROM {m.slug} WHERE id=?',(record_id,))
             if not cur.rowcount: raise HTTPException(404,'Record not found')
             con.execute('INSERT INTO audit_log(actor,action,module,record_id) VALUES(?,?,?,?)',(user['username'],'delete',slug,record_id))
