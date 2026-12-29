@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
 from ..auth import current_user
 from ..db import connect
+from ..school import profile
 from ..permissions import require, check_row
 
 router = APIRouter(prefix='/api/academic', tags=['Academic operations'])
@@ -100,7 +101,7 @@ def report(student_id: int, term_id: int, user=Depends(current_user)):
             attendance[r['status']] = r['count']
         total_marks = sum(s['max_score'] for s in subjects)
         days = sum(attendance.values())
-        return {'student': learner, 'term': dict(term), 'subjects': subjects,
+        return {'school': profile(), 'student': learner, 'term': dict(term), 'subjects': subjects,
                 'overall_percentage': round(sum(s['score'] for s in subjects)/total_marks*100, 2) if total_marks else None,
                 'attendance': {**attendance, 'marked_days': days,
                                'percentage': round((attendance['Present']+attendance['Late'])/days*100, 2) if days else None}}

@@ -1,5 +1,5 @@
-# School Management System
-Independent Phase 3 application (v0.3). Python / FastAPI backend, SQLite data store, responsive JavaScript web interface, and Flutter/Dart client source for Android, iOS, web and desktop.
+# Abubaker Tayob Girls Islamic Education Center — School Management System
+Independent Phase 3 application (v0.3.1), configured for the girls' school in Salima, Malawi. Python / FastAPI backend, SQLite data store, responsive JavaScript web interface, and Flutter/Dart client source for Android, iOS, web and desktop.
 
 ## Run the web app
 ```bash
@@ -27,7 +27,8 @@ For this separate Flutter web development origin, set SMS_CORS_ORIGINS=http://lo
 - Academic terms, active subject catalogue, class-wide attendance marking and scoped term reports (print / save PDF in the web client).
 - Shared API catalog, foreign keys, unique constraints, assessment and payment validation, timetable clash checks.
 - Six roles with server-side read/write and record-level scope enforcement, account management, class and learner assignments, password changes, salted PBKDF2 hashing, expiring revocable sessions, and audit log. See docs/ROLE_PERMISSIONS.md.
-- Fictional demo records using MWK currency and secondary-school class labels (both can be adapted).
+- Fictional female learner and staff names, three demonstration learners in each of Forms 1–4, and MWK currency. All names and school operational data are synthetic; no actual learners or employees were sourced.
+- School identification uses the owner-supplied name and location. No crest or logo is displayed until the school provides its authentic artwork.
 
 ## Academic workflows
 - Admins and headteachers configure non-overlapping academic terms and activate or archive subjects. Existing subject names in results and timetables are migrated into the catalogue automatically. Subjects in use cannot be deleted or renamed; archived subjects remain in historical records.

@@ -2,6 +2,7 @@ import os, sqlite3, secrets, hashlib, hmac
 from datetime import date, timedelta
 from pathlib import Path
 from .modules.catalog import MODULES
+from .school import SCHOOL_FORMS, DEMO_LEARNERS, DEMO_STAFF
 
 DEMO_PASSWORD='tayob'
 DEMO_ROLES=('admin','headteacher','teacher','bursar','student','parent')
@@ -68,6 +69,32 @@ def init_db():
                 con.execute('INSERT INTO terms(name,academic_year,start_date,end_date) VALUES(?,?,?,?)',
                             ('Demo term',str(now.year),(now-timedelta(days=60)).isoformat(),(now+timedelta(days=30)).isoformat()))
             con.execute("INSERT INTO app_meta VALUES('academic_catalog_v1','yes')")
+        if demo and not con.execute("SELECT 1 FROM app_meta WHERE key='tayob_demo_brand_v1'").fetchone():
+            migrate_demo_school(con)
+            con.execute("INSERT INTO app_meta VALUES('tayob_demo_brand_v1','yes')")
+
+
+
+def migrate_demo_school(con):
+    # Only change untouched records from the previous fictional seed. Keep IDs,
+    # attendance, marks, accounts, class links, and user-authored changes intact.
+    legacy = (
+        ('Tadala','Banda','Female'), ('Chikondi','Phiri','Male'),
+        ('Memory','Zulu','Female'), ('Thoko','Mbewe','Female'),
+        ('Praise','Chirwa','Male'), ('Blessings','Kumwenda','Male'),
+        ('Ruth','Mwale','Female'), ('Daniel','Tembo','Male'),
+        ('Loveness','Kachale','Female'), ('Faith','Manda','Female'),
+        ('Peter','Jere','Male'), ('Hope','Gondwe','Male'),
+    )
+    for i, ((first,last,gender),(new_first,new_last)) in enumerate(zip(legacy, DEMO_LEARNERS),1):
+        con.execute('UPDATE students SET first_name=?,last_name=?,gender=? WHERE admission_no=? AND first_name=? AND last_name=? AND gender=?',
+                    (new_first,new_last,'Female',f'SMS-26-{i:03}',first,last,gender))
+    for name in SCHOOL_FORMS:
+        if not con.execute('SELECT 1 FROM classes WHERE name=?',(name,)).fetchone():
+            con.execute("UPDATE classes SET name=? WHERE name=? AND level='Secondary'",(name,name+'A'))
+    old_staff=('Grace Banda','Daniel Phiri','Martha Zulu','Eliya Mbewe','Ruth Chirwa')
+    for old,(staff_no,new,_,_) in zip(old_staff,DEMO_STAFF):
+        con.execute('UPDATE staff SET name=? WHERE staff_no=? AND name=?',(new,staff_no,old))
 
 
 def seed_demo_roles(con):
@@ -86,12 +113,12 @@ def seed_demo_roles(con):
 def seed(con):
     today=date.today()
     con.executemany('INSERT INTO classes(name,level,room,capacity) VALUES(?,?,?,?)',[
-        ('Form 1A','Secondary','Block A · 01',45),('Form 2A','Secondary','Block A · 02',45),('Form 3A','Secondary','Block B · 01',40),('Form 4A','Secondary','Block B · 02',40)])
+        (name,'Secondary',room,capacity) for name,room,capacity in
+        zip(SCHOOL_FORMS,('Block A · 01','Block A · 02','Block B · 01','Block B · 02'),(45,45,40,40))])
     con.executemany('INSERT INTO staff(staff_no,name,role,department,email,status) VALUES(?,?,?,?,?,?)',[
-        ('ST-001','Grace Banda','Headteacher','Administration','','Active'),('ST-002','Daniel Phiri','Teacher','Science','','Active'),('ST-003','Martha Zulu','Teacher','Mathematics','','Active'),('ST-004','Eliya Mbewe','Teacher','Languages','','Active'),('ST-005','Ruth Chirwa','Bursar','Finance','','Active')])
-    names=[('Tadala','Banda','Female'),('Chikondi','Phiri','Male'),('Memory','Zulu','Female'),('Thoko','Mbewe','Female'),('Praise','Chirwa','Male'),('Blessings','Kumwenda','Male'),('Ruth','Mwale','Female'),('Daniel','Tembo','Male'),('Loveness','Kachale','Female'),('Faith','Manda','Female'),('Peter','Jere','Male'),('Hope','Gondwe','Male')]
-    for i,(first,last,gender) in enumerate(names,1):
-        con.execute('INSERT INTO students(admission_no,first_name,last_name,class_id,gender,guardian,phone,status) VALUES (?,?,?,?,?,?,?,?)',(f'SMS-26-{i:03}',first,last,(i-1)%4+1,gender,'','','Active'))
+        (*row,'','Active') for row in DEMO_STAFF])
+    for i,(first,last) in enumerate(DEMO_LEARNERS,1):
+        con.execute('INSERT INTO students(admission_no,first_name,last_name,class_id,gender,guardian,phone,status) VALUES (?,?,?,?,?,?,?,?)',(f'SMS-26-{i:03}',first,last,(i-1)%4+1,'Female','','','Active'))
         con.execute('INSERT INTO fees(student_id,term,amount_due,amount_paid,due_date) VALUES(?,?,?,?,?)',(i,'2026 · Term 3',75000,75000 if i%3==0 else (40000 if i%3==1 else 0),(today+timedelta(days=14)).isoformat()))
         con.execute('INSERT INTO exams(student_id,subject,assessment,score,max_score,date) VALUES(?,?,?,?,?,?)',(i,'Mathematics','End of term',55+i*3,100,today.isoformat()))
         for d in range(7):

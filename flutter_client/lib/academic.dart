@@ -79,7 +79,7 @@ class _AcademicPageState extends State<AcademicPage> {
   String percent(dynamic v)=>v==null?'Not recorded':'$v%';
   @override Widget build(BuildContext context) {
     return ListView(padding:const EdgeInsets.all(16),children:[
-      DropdownButtonFormField<int>(value:person,isExpanded:true,decoration:InputDecoration(labelText:widget.register?'Class':'Learner',border:const OutlineInputBorder()),
+      DropdownButtonFormField<int>(value:person,isExpanded:true,decoration:InputDecoration(labelText:widget.register?'Form':'Learner',border:const OutlineInputBorder()),
         items:people.map((r)=>DropdownMenuItem<int>(value:r['id'] as int,child:Text(widget.register?r['name'].toString():learner(r),overflow:TextOverflow.ellipsis))).toList(),
         onChanged:busy?null:(v)=>setState((){person=v;resetResult();})),
       const SizedBox(height:12),
@@ -99,7 +99,7 @@ class _AcademicPageState extends State<AcademicPage> {
 
   List<Widget> registerWidgets(){
     final rows=result!['records'] as List;
-    if(rows.isEmpty)return [const Card(child:ListTile(title:Text('No active learners in this class')))];
+    if(rows.isEmpty)return [const Card(child:ListTile(title:Text('No active learners in this form')))];
     return [
       Row(children:[Expanded(child:Text('${marks.values.where((m)=>m.isNotEmpty).length} / ${rows.length} marked')),
         TextButton(onPressed:busy?null:()=>setState((){marks.updateAll((_,v)=>v.isEmpty?'Present':v);}),child:const Text('Mark unmarked present'))]),
@@ -117,7 +117,9 @@ class _AcademicPageState extends State<AcademicPage> {
 
   List<Widget> reportWidgets(){
     final data=result!, student=Map<String,dynamic>.from(data['student']), t=data['term'], a=data['attendance'];
+    final school=data['school'];
     return [
+      if(school!=null) ListTile(title:Text(school['name'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text(school['location'].toString())),
       Card(child:ListTile(title:Text(learner(student)),subtitle:Text("${student['class_name']} · ${t['academic_year']} ${t['name']}\n${t['start_date']} to ${t['end_date']}"),trailing:Text(percent(data['overall_percentage'])))),
       const ListTile(title:Text('Subject achievement',style:TextStyle(fontWeight:FontWeight.bold))),
       if((data['subjects'] as List).isEmpty)const ListTile(title:Text('No assessments recorded for this term.')),

@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from .db import init_db, connect
+from .school import profile, SCHOOL_NAME
 from .auth import router as auth_router
 from .accounts import router as accounts_router
 from .modules.routes import router as module_router
@@ -15,7 +16,7 @@ async def lifespan(app):
     init_db()
     yield
 
-app=FastAPI(title='School Management System',version='0.3.0',lifespan=lifespan)
+app=FastAPI(title=SCHOOL_NAME+' — School Management System',version='0.3.1',lifespan=lifespan)
 origins=[s.strip() for s in os.environ.get('SMS_CORS_ORIGINS','').split(',') if s.strip()]
 @app.middleware('http')
 async def protect_api_cache(request,call_next):
@@ -30,7 +31,10 @@ def health():
     try:
         with connect() as con: con.execute("SELECT 1 FROM app_meta LIMIT 1").fetchone()
     except sqlite3.Error: raise HTTPException(503,'Database unavailable')
-    return {'status':'ok','demo':os.environ.get('SMS_DEMO_MODE','1')=='1'}
+    return {'status':'ok','demo':os.environ.get('SMS_DEMO_MODE','1')=='1','school':profile()}
+@app.get('/api/school')
+def school_profile():
+    return profile()
 app.include_router(auth_router)
 app.include_router(accounts_router)
 app.include_router(module_router)

@@ -10,8 +10,8 @@ class Module:
     fields: tuple
     unique: tuple = ()
 
-def field(key, label, kind='text', required=True, options=None, relation=None, minimum=None, maximum=None,choices_from=None):
-    return dict(key=key,label=label,kind=kind,required=required,options=options,relation=relation,minimum=minimum,maximum=maximum,choices_from=choices_from)
+def field(key, label, kind='text', required=True, options=None, relation=None, minimum=None, maximum=None,choices_from=None,default=None):
+    return dict(key=key,label=label,kind=kind,required=required,options=options,relation=relation,minimum=minimum,maximum=maximum,choices_from=choices_from,default=default)
 
 MODULES = (
  Module('terms','Academic terms','academic term','timetable',(
@@ -22,12 +22,12 @@ MODULES = (
   field('name','Subject name'),field('code','Subject code',required=False),
   field('status','Status','select',options=['Active','Inactive']),
   ),('name',)),
- Module('classes','Classes','class','class',(
-  field('name','Class name'),field('level','Level','select',options=['Primary','Secondary','Other']),
+ Module('classes','Forms','form','class',(
+  field('name','Form name'),field('level','Level','select',options=['Primary','Secondary','Other'],default='Secondary'),
   field('room','Room',required=False),field('capacity','Capacity','integer',minimum=1),),('name',)),
  Module('students','Students','student','students',(
   field('admission_no','Admission number'),field('first_name','First name'),field('last_name','Last name'),
-  field('class_id','Class','relation',relation='classes'),field('gender','Gender','select',options=['Female','Male','Not specified']),
+  field('class_id','Form','relation',relation='classes'),field('gender','Gender','select',options=['Female','Male','Not specified'],default='Female'),
   field('guardian','Guardian name',required=False),field('phone','Guardian phone',required=False),
   field('status','Enrolment status','select',options=['Active','Transferred','Graduated','Inactive']),),('admission_no',)),
  Module('staff','Staff','staff member','staff',(
@@ -45,7 +45,7 @@ MODULES = (
   field('score','Score','number',minimum=0),field('max_score','Maximum score','number',minimum=1),
   field('date','Date','date'),),('student_id','subject','assessment','date')),
  Module('timetable','Timetable','lesson','timetable',(
-  field('class_id','Class','relation',relation='classes'),field('subject','Subject',choices_from='subjects'),field('teacher_id','Teacher','relation',relation='staff'),
+  field('class_id','Form','relation',relation='classes'),field('subject','Subject',choices_from='subjects'),field('teacher_id','Teacher','relation',relation='staff'),
   field('day','Day','select',options=['Monday','Tuesday','Wednesday','Thursday','Friday']),
   field('start_time','Start time','time'),field('end_time','End time','time'),field('room','Room',required=False),),('class_id','day','start_time')),
 )

@@ -5,6 +5,8 @@ import 'academic.dart';
 void main() => runApp(const SchoolApp());
 final api=SchoolApi();
 const accent=Color(0xff227f76);
+const schoolName='Abubaker Tayob Girls Islamic Education Center';
+const schoolLocation='Salima, Malawi';
 class SchoolApp extends StatefulWidget {
   const SchoolApp({super.key});
   @override State<SchoolApp> createState()=>_SchoolAppState();
@@ -14,7 +16,7 @@ class _SchoolAppState extends State<SchoolApp>{
   @override void initState(){super.initState();api.onUnauthorized=(){if(mounted)setState(()=>signedIn=false);};}
   @override void dispose(){api.onUnauthorized=null;super.dispose();}
   @override Widget build(BuildContext context)=>MaterialApp(
-    debugShowCheckedModeBanner:false,title:'School Management System',
+    debugShowCheckedModeBanner:false,title:'$schoolName | School Management System',
     theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:accent),scaffoldBackgroundColor:const Color(0xfff5f7fa)),
     home:signedIn?SchoolHome(onLogout:()=>setState(()=>signedIn=false)):LoginPage(onLogin:()=>setState(()=>signedIn=true)));
 }
@@ -35,8 +37,8 @@ class _LoginPageState extends State<LoginPage>{
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override Widget build(BuildContext context)=>Scaffold(body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),child:Card(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    const Icon(Icons.school_rounded,size:56,color:accent),const SizedBox(height:16),
-    Text('School Management System',style:Theme.of(context).textTheme.headlineSmall,textAlign:TextAlign.center),
+    Text(schoolName,style:Theme.of(context).textTheme.headlineSmall,textAlign:TextAlign.center),
+    const SizedBox(height:6),const Text(schoolLocation,textAlign:TextAlign.center),const SizedBox(height:8),const Text('School Management System',textAlign:TextAlign.center),
     const SizedBox(height:18),Text('Choose your portal',style:Theme.of(context).textTheme.titleSmall),
     const SizedBox(height:8),Wrap(spacing:6,runSpacing:6,children:portals.entries.map((e)=>ChoiceChip(label:Text(e.value),selected:portal==e.key,onSelected:busy?null:(selected){if(selected)setState((){portal=e.key;if(demo)user.text=portal;error='';});})).toList()),
     const SizedBox(height:18),TextField(controller:user,decoration:const InputDecoration(labelText:'Username',border:OutlineInputBorder())),const SizedBox(height:14),
@@ -67,7 +69,7 @@ class _SchoolHomeState extends State<SchoolHome>{
     final label=options[selected]['label'].toString();
     return LayoutBuilder(builder:(context,size){
       final wide=size.maxWidth>=840;
-      final nav=ListView(children:[const Padding(padding:EdgeInsets.fromLTRB(18,24,18,20),child:Text('School Management',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold))),for(var i=0;i<options.length;i++)ListTile(leading:Icon(moduleIcon(options[i]['slug'].toString())),title:Text(options[i]['label'].toString()),selected:selected==i,onTap:(){choose(i);if(!wide)Navigator.pop(context);}),const Divider(),ListTile(title:Text('Signed in as ${api.user?['role']??''}'),dense:true),ListTile(leading:const Icon(Icons.lock_outline),title:const Text('Change password'),onTap:changePassword),ListTile(leading:const Icon(Icons.logout),title:const Text('Sign out'),onTap:logout)]);
+      final nav=ListView(children:[const Padding(padding:EdgeInsets.fromLTRB(18,24,18,20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(schoolName,style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),SizedBox(height:6),Text(schoolLocation,style:TextStyle(fontSize:12))])),for(var i=0;i<options.length;i++)ListTile(leading:Icon(moduleIcon(options[i]['slug'].toString())),title:Text(options[i]['label'].toString()),selected:selected==i,onTap:(){choose(i);if(!wide)Navigator.pop(context);}),const Divider(),ListTile(title:Text('Signed in as ${api.user?['role']??''}'),dense:true),ListTile(leading:const Icon(Icons.lock_outline),title:const Text('Change password'),onTap:changePassword),ListTile(leading:const Icon(Icons.logout),title:const Text('Sign out'),onTap:logout)]);
       final body=loading?const Center(child:CircularProgressIndicator()):error.isNotEmpty?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error),TextButton(onPressed:loadModules,child:const Text('Retry'))])):selected==0?const OverviewPage():['class_register','report_cards'].contains(options[selected]['slug'])?AcademicPage(key:ValueKey(options[selected]['slug']),api:api,register:options[selected]['slug']=='class_register'):ModulePage(key:ValueKey(options[selected]['slug']),module:modules[selected-1]);
       return Scaffold(appBar:AppBar(title:Text(label),actions:[if(wide)IconButton(onPressed:logout,tooltip:'Sign out',icon:const Icon(Icons.logout))]),drawer:wide?null:Drawer(child:nav),body:Row(children:[if(wide)SizedBox(width:240,child:Material(color:Colors.white,child:nav)),if(wide)const VerticalDivider(width:1),Expanded(child:body)]));
     });
@@ -138,7 +140,7 @@ class RecordEditor extends StatefulWidget{
 }
 class _RecordEditorState extends State<RecordEditor>{
  final form=GlobalKey<FormState>();final Map<String,dynamic> values={};String error='';bool busy=false;
- @override void initState(){super.initState();for(final f in widget.fields){values[f['key']]=f['kind']=='multirelation'?List<int>.from(widget.row?[f['key']]??[]):widget.row?[f['key']]?.toString()??'';}}
+ @override void initState(){super.initState();for(final f in widget.fields){values[f['key']]=f['kind']=='multirelation'?List<int>.from(widget.row?[f['key']]??[]):widget.row?[f['key']]?.toString()??f['default']?.toString()??'';}}
  Future<void> save() async{if(!form.currentState!.validate())return;form.currentState!.save();setState(()=>busy=true);try{await widget.onSave(values);if(mounted)Navigator.pop(context,values);}catch(e){if(mounted)setState((){busy=false;error=e.toString();});}}
  @override Widget build(BuildContext context)=>AlertDialog(title:Text(widget.title),content:SizedBox(width:450,child:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
   for(final f in widget.fields) if(f['key']!='class_ids'||values['role']=='teacher') if(f['key']!='student_ids'||['student','parent'].contains(values['role'])) Padding(padding:const EdgeInsets.symmetric(vertical:7),child:field(f)),if(error.isNotEmpty)Text(error,style:const TextStyle(color:Colors.red))
