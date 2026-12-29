@@ -10,13 +10,14 @@ from .auth import router as auth_router
 from .accounts import router as accounts_router
 from .modules.routes import router as module_router
 from .modules.academic import router as academic_router
+from .modules.examinations import router as examinations_router
 
 @asynccontextmanager
 async def lifespan(app):
     init_db()
     yield
 
-app=FastAPI(title=SCHOOL_NAME+' — School Management System',version='0.3.1',lifespan=lifespan)
+app=FastAPI(title=SCHOOL_NAME+' — School Management System',version='0.4.0',lifespan=lifespan)
 origins=[s.strip() for s in os.environ.get('SMS_CORS_ORIGINS','').split(',') if s.strip()]
 @app.middleware('http')
 async def protect_api_cache(request,call_next):
@@ -39,4 +40,5 @@ app.include_router(auth_router)
 app.include_router(accounts_router)
 app.include_router(module_router)
 app.include_router(academic_router)
+app.include_router(examinations_router)
 app.mount('/',StaticFiles(directory=Path(__file__).parent/'static',html=True),name='web')

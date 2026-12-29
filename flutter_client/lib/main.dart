@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'academic.dart';
+import 'examinations.dart';
 
 void main() => runApp(const SchoolApp());
 final api=SchoolApi();
@@ -65,12 +66,13 @@ class _SchoolHomeState extends State<SchoolHome>{
   @override Widget build(BuildContext context){
     final options=[{'slug':'dashboard','label':'Overview'},...modules,
       if(modules.any((m)=>m['slug']=='attendance'&&m['can_write']==true)) {'slug':'class_register','label':'Class register'},
-      if(modules.any((m)=>m['slug']=='exams')) {'slug':'report_cards','label':'Report cards'}];
+      if(modules.any((m)=>m['slug']=='exams')) {'slug':'report_cards','label':'Report cards'},
+      if(modules.any((m)=>m['slug']=='exams')) {'slug':'formal_exams','label':'Examinations & results'}];
     final label=options[selected]['label'].toString();
     return LayoutBuilder(builder:(context,size){
       final wide=size.maxWidth>=840;
       final nav=ListView(children:[const Padding(padding:EdgeInsets.fromLTRB(18,24,18,20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(schoolName,style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),SizedBox(height:6),Text(schoolLocation,style:TextStyle(fontSize:12))])),for(var i=0;i<options.length;i++)ListTile(leading:Icon(moduleIcon(options[i]['slug'].toString())),title:Text(options[i]['label'].toString()),selected:selected==i,onTap:(){choose(i);if(!wide)Navigator.pop(context);}),const Divider(),ListTile(title:Text('Signed in as ${api.user?['role']??''}'),dense:true),ListTile(leading:const Icon(Icons.lock_outline),title:const Text('Change password'),onTap:changePassword),ListTile(leading:const Icon(Icons.logout),title:const Text('Sign out'),onTap:logout)]);
-      final body=loading?const Center(child:CircularProgressIndicator()):error.isNotEmpty?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error),TextButton(onPressed:loadModules,child:const Text('Retry'))])):selected==0?const OverviewPage():['class_register','report_cards'].contains(options[selected]['slug'])?AcademicPage(key:ValueKey(options[selected]['slug']),api:api,register:options[selected]['slug']=='class_register'):ModulePage(key:ValueKey(options[selected]['slug']),module:modules[selected-1]);
+      final body=loading?const Center(child:CircularProgressIndicator()):error.isNotEmpty?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error),TextButton(onPressed:loadModules,child:const Text('Retry'))])):selected==0?const OverviewPage():options[selected]['slug']=='formal_exams'?ExaminationsPage(key:const ValueKey('formal_exams'),api:api):['class_register','report_cards'].contains(options[selected]['slug'])?AcademicPage(key:ValueKey(options[selected]['slug']),api:api,register:options[selected]['slug']=='class_register'):ModulePage(key:ValueKey(options[selected]['slug']),module:modules[selected-1]);
       return Scaffold(appBar:AppBar(title:Text(label),actions:[if(wide)IconButton(onPressed:logout,tooltip:'Sign out',icon:const Icon(Icons.logout))]),drawer:wide?null:Drawer(child:nav),body:Row(children:[if(wide)SizedBox(width:240,child:Material(color:Colors.white,child:nav)),if(wide)const VerticalDivider(width:1),Expanded(child:body)]));
     });
   }

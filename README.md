@@ -1,5 +1,5 @@
 # Abubaker Tayob Girls Islamic Education Center — School Management System
-Independent Phase 3 application (v0.3.1), configured for the girls' school in Salima, Malawi. Python / FastAPI backend, SQLite data store, responsive JavaScript web interface, and Flutter/Dart client source for Android, iOS, web and desktop.
+Independent Phase 4 application (v0.4.0), configured for the girls' school in Salima, Malawi. Python / FastAPI backend, SQLite data store, responsive JavaScript web interface, and Flutter/Dart client source for Android, iOS, web and desktop.
 
 ## Run the web app
 ```bash
@@ -36,6 +36,15 @@ For this separate Flutter web development origin, set SMS_CORS_ORIGINS=http://lo
 - Report cards are available to administrators, headteachers, assigned-class teachers, and families with linked learners. Reports include only dated assessment and attendance records within the selected term (inclusive). Percentages are total marks obtained / total maximum marks; present and late records are attended, and recorded excused days are included in the denominator. No missing assessments or attendance marks are fabricated. No grading scale or historical class promotion model is configured yet; the class displayed is the learner's current class.
 - The Flutter source includes term/subject forms, class register, and reporting; print/export is provided by the responsive web client.
 
+## Formal examinations and results
+
+- Admin/headteacher create a formal examination for a term and form, select active subject papers and specify maximum marks. The roster is captured from active learners at creation.
+- Teachers enter scores or explicit absences for their assigned forms. Zero is a valid scored mark; unmarked and absent are different. Marks are saved atomically, and submission is blocked until every learner and paper has a score or absence.
+- A headteacher or administrator reviews submitted results, publishes them, or returns them for correction. Families can see only published results for their linked learners. A withdrawal hides results until re-approved. Previously viewed or printed results cannot be recalled. Drafts can be deleted, including their marks.
+- Subject percentages and grades use each paper's maximum. The overall percentage is total earned marks / total available marks, only for fully scored learners. The class mean includes only fully scored learners; absences are not assumed to be zero. Grades use inclusive percentage thresholds, based on the displayed percentage rounded to two decimals. The scale freezes at submission and remains fixed through publication. Configure the real school scale before use. Demo bands and examinations are illustrative, fictional data, not MANEB or actual school policy. Production starts without a configured exam grading scale.
+- Formal examinations remain separate from existing continuous assessment records and reports. The formal results view supports print / PDF in the responsive web client; Flutter has source for the same workflows but native compilation is unverified.
+- Session creation captures historical learner names/admission numbers and class/subject labels. Workflow actions are audited; complete revision snapshots of withdrawn results and formal production retention policy remain future work.
+
 ## Deployment and data safety
 This is a single-school, multi-role development version, not production-ready. For any deployment with real records, start with an empty database and set SMS_DEMO_MODE=0, SMS_ADMIN_PASSWORD to a unique strong secret and SMS_DB_PATH to the persistent database location. Use TLS, backups/restore testing, rate limiting, retention policies, strong identity verification and privacy review before actual school use. A demo database cannot be started with SMS_DEMO_MODE=0; create a separate production database. Changing SMS_ADMIN_PASSWORD does not rotate credentials in an existing database. The current fee module tracks cumulative payment totals; it is not an accounting ledger.
 
@@ -46,7 +55,7 @@ backend/app/modules/catalog.py defines each module's schema independently, and t
 Enhanced guardian/student portals, subject-specific teacher assignments, messaging, password recovery, multi-school tenancy, learning materials, payroll, full payment ledger and receipts, historical class transfers, subject-specific grading scales, offline synchronization, and production hosting.
 
 ## Validation
-Run `python -m unittest discover -s tests -p "smoke.py" -v` from backend. Run `python -m unittest discover -s tests -p "roles.py" -v`, `python -m unittest discover -s tests -p "demo_credentials.py" -v`, and `python -m unittest discover -s tests -p "academic.py" -v`. All 20 integration tests passed for Phase 3. JavaScript syntax was checked. A Playwright workflow is supplied in backend/tests/browser-smoke.cjs; visual testing could not run because a functioning Chromium binary was not installed in this environment. Run it only against a disposable demo database with the web app on port 8000; it creates, edits and deletes a fictional test student.
+Run `python -m unittest discover -s tests -p "smoke.py" -v` from backend. Run `python -m unittest discover -s tests -p "roles.py" -v`, `python -m unittest discover -s tests -p "demo_credentials.py" -v`, and `python -m unittest discover -s tests -p "academic.py" -v`. Run `python -m unittest discover -s tests -p "school_brand.py" -v` and `python -m unittest discover -s tests -p "examinations.py" -v`. All 26 integration tests passed for Phase 4. JavaScript syntax was checked. A Playwright workflow is supplied in backend/tests/browser-smoke.cjs; visual testing could not run because a functioning Chromium binary was not installed in this environment. Run it only against a disposable demo database with the web app on port 8000; it creates, edits and deletes a fictional test student.
 
 The startup scripts are start.bat (Windows) and start.sh (Linux/macOS). Dockerfile is supplied for containerization; Docker build has not been verified here.
 

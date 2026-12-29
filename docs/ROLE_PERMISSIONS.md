@@ -30,3 +30,10 @@ The login page now shows a portal selector. In demo mode selecting a portal fill
 ## Academic operations
 
 Admins and headteachers manage academic terms and subjects. Teachers, students and guardians can read the catalogue. The bulk attendance API requires attendance write permission and validates every learner against the selected active class roster before any changes. Report cards require assessment and attendance read permission and enforce linked-student or assigned-class scope; the bursar has no access. Reports use the selected term date range and current class, not historical class membership.
+
+
+## Phase 4 — formal examinations
+
+Administrators and headteachers can create exam sessions, configure the illustrative grade scale, review and publish submitted results, reopen or withdraw results, and delete drafts. Teachers can read, enter marks and submit sessions only for forms currently assigned to them. Students and parents can only access published results of their linked learners and cannot read class aggregates, draft details, or grade-scale settings. Bursars cannot access formal examinations. Examination roster capture is independent of subsequent enrolment changes; the historical form is used for examination access.
+
+Formal exam records are separate from existing continuous assessments. Mark-sheet transactions validate the complete submitted batch before saving, and a session cannot be submitted until all papers are scored or explicitly marked absent. The applied grading scale is frozen at submission. Published results must be withdrawn before correction, and the withdrawal is audited.

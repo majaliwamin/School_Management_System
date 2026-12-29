@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from .modules.catalog import MODULES
 from .school import SCHOOL_FORMS, DEMO_LEARNERS, DEMO_STAFF
+from .modules.exam_store import init_examinations
 
 DEMO_PASSWORD='tayob'
 DEMO_ROLES=('admin','headteacher','teacher','bursar','student','parent')
@@ -72,6 +73,7 @@ def init_db():
         if demo and not con.execute("SELECT 1 FROM app_meta WHERE key='tayob_demo_brand_v1'").fetchone():
             migrate_demo_school(con)
             con.execute("INSERT INTO app_meta VALUES('tayob_demo_brand_v1','yes')")
+        init_examinations(con, demo)
 
 
 
