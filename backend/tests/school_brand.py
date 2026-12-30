@@ -1,5 +1,5 @@
 """School identity, synthetic girls-only seed and careful legacy migration."""
-import os, tempfile, unittest
+import hashlib, os, tempfile, unittest, urllib.request
 from pathlib import Path
 from unittest.mock import patch
 from app import db
@@ -23,7 +23,7 @@ class SchoolBrandTests(unittest.TestCase):
         self.assertEqual(school,expected)
         self.assertEqual(school['name'],'Abubaker Tayob Girls Islamic Education Center')
         self.assertEqual(school['location'],'Salima, Malawi')
-        self.assertIsNone(school['logo_url'])
+        self.assertEqual(school['logo_url'],'/assets/school-logo.png?v=0.5.2')
         token=smoke.SchoolTest.token
         code, learners=smoke.SchoolTest.call('/records/students',token=token)
         self.assertEqual(code,200)
@@ -42,6 +42,21 @@ class SchoolBrandTests(unittest.TestCase):
         _, report=smoke.SchoolTest.call(f"/academic/report?student_id={learners[0]['id']}&term_id={terms[0]['id']}",token=token)
         self.assertEqual(report['school'],expected)
         self.assertIn(report['student']['class_name'],SCHOOL_FORMS)
+
+    def test_logo_asset_and_web_branding(self):
+        origin=smoke.SchoolTest.base.removesuffix('/api')
+        with urllib.request.urlopen(origin+profile()['logo_url']) as response:
+            self.assertEqual(response.status,200)
+            self.assertEqual(response.headers.get_content_type(),'image/png')
+            image=response.read()
+        self.assertEqual(hashlib.sha256(image).hexdigest(),'ebb7bd98549206662cefead4100645acaee7993e3547d7d7b5363c4a47eb20a6')
+        self.assertEqual(image,(Path(__file__).resolve().parents[2]/'flutter_client/assets/school-logo.png').read_bytes())
+        with urllib.request.urlopen(origin+'/') as response:
+            html=response.read().decode()
+        self.assertIn('rel="icon" type="image/png" href="'+profile()['logo_url']+'"',html)
+        self.assertIn('class="school-logo school-logo-login"',html)
+        self.assertIn('class="school-logo school-logo-nav"',html)
+        self.assertEqual(html.count('src="'+profile()['logo_url']+'"'),2)
 
     def test_legacy_migration_keeps_links_and_custom_records(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(db,'DB',Path(temp)/'demo.db'), patch.dict(os.environ,{'SMS_DEMO_MODE':'1'},clear=True):

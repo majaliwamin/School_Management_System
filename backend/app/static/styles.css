@@ -20,7 +20,7 @@
 @media(max-width:560px){.academic-controls form{display:grid}.report-identity,.report-attendance{grid-template-columns:repeat(2,minmax(0,1fr))}.report-identity div:first-child{grid-column:span 2}}
 @media print{body:has(#printableReport) *{visibility:hidden}body:has(#printableReport) #printableReport,body:has(#printableReport) #printableReport *{visibility:visible}body:has(#printableReport) .sidebar,body:has(#printableReport) .topbar,body:has(#printableReport) .demo-banner,body:has(#printableReport) .page-heading,body:has(#printableReport) .academic-controls,body:has(#printableReport) .report-actions{display:none!important}body:has(#printableReport) .shell{display:block!important}body:has(#printableReport) .content{padding:0;margin:0}#printableReport{padding:0;border:0;box-shadow:none;max-width:none;margin:0;color:#111;background:white}#printableReport .table-scroll{overflow:visible}#printableReport .records{min-width:0}#printableReport tr{break-inside:avoid}#printableReport .report-header,#printableReport .report-identity,#printableReport .report-attendance{break-inside:avoid}}
 
-/* Text-only school identification until the authentic school crest is supplied. */
+/* School identification and branding. */
 .login-brand h1{max-width:430px;line-height:1.18;font-size:clamp(28px,3.5vw,37px);letter-spacing:-.7px;overflow-wrap:break-word;margin:0 0 10px}.login-brand .school-system-label{font-size:14px;margin-top:16px;color:#e6f3f0}.login-brand [data-school-location]{margin:8px 0 0}.school-sidebar-name{min-width:0;flex:1;white-space:normal;overflow-wrap:break-word}.school-sidebar-name strong{display:block;font-size:15px;line-height:1.35}.school-sidebar-name small{display:block;margin-top:5px}.report-school-name{font-size:15px;font-weight:750;max-width:100%;overflow-wrap:break-word}.report-header>div:first-child{min-width:0;max-width:100%}
 @media(max-width:760px){.login-brand h1{font-size:25px;line-height:1.18;margin:0 0 7px}.login-brand .school-system-label{margin:9px 0 0;font-size:12px}}
 
@@ -46,3 +46,30 @@
 @page ttWeekly { size: A4 landscape; margin: 11mm; }
 @page ttDaily { size: A4 portrait; margin: 12mm; }
 @media print{#ttPrintTarget.tt-week-print{page:ttWeekly}#ttPrintTarget.tt-day-print{page:ttDaily}}
+
+/* The original crest is transparent; preserve its square aspect ratio everywhere. */
+.school-logo{display:block;object-fit:contain;flex-shrink:0;max-width:100%;height:auto;aspect-ratio:1}
+.school-logo-login{width:168px;margin:0 0 18px;filter:drop-shadow(0 4px 8px #0a172b45)}
+.school-logo-nav{width:52px}
+.brand{gap:10px}
+.school-sidebar-name strong{font-size:13px;line-height:1.3}
+.school-document-brand{display:flex;align-items:center;gap:12px;text-align:left;min-width:0;max-width:100%;margin-bottom:10px}
+.school-document-brand>div{min-width:0}
+.school-logo-document{width:76px}
+.school-document-brand .subtle{margin:4px 0 0}
+@media(max-width:760px){
+  .login-brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .login-brand-copy{flex:1;min-width:0}
+  .school-logo-login{width:clamp(74px,23vw,106px);margin:0}
+  .login-brand h1{font-size:clamp(19px,5.2vw,25px);line-height:1.15;letter-spacing:-.35px}
+  .login-brand [data-school-location]{margin:4px 0 0;font-size:12px}
+  .login-brand .school-system-label{margin:5px 0 0}
+  .school-logo-document{width:60px}
+}
+@media print{
+  .school-document-brand{break-inside:avoid;gap:12px}
+  .school-logo-document{width:64px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #ttPrintTarget .school-document-brand{justify-content:center;text-align:left}
+  #ttPrintTarget .school-document-brand .report-school-name{font-size:15pt}
+  #ttPrintTarget .school-document-brand .subtle{font-size:10pt}
+}

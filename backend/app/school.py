@@ -1,6 +1,6 @@
 """School profile. The school name and location were supplied by the project owner.
 
-Do not add a school crest until the owner provides an authentic asset.
+The supplied school crest is served as an unchanged local PNG asset.
 """
 SCHOOL_NAME = 'Abubaker Tayob Girls Islamic Education Center'
 SCHOOL_LOCATION = 'Salima, Malawi'
@@ -24,4 +24,4 @@ DEMO_STAFF = (
 
 def profile():
     return {'name': SCHOOL_NAME, 'location': SCHOOL_LOCATION,
-            'forms': list(SCHOOL_FORMS), 'logo_url': None}
+            'forms': list(SCHOOL_FORMS), 'logo_url': '/assets/school-logo.png?v=0.5.2'}

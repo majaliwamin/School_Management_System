@@ -18,7 +18,7 @@ async def lifespan(app):
     init_db()
     yield
 
-app=FastAPI(title=SCHOOL_NAME+' — School Management System',version='0.5.1',lifespan=lifespan)
+app=FastAPI(title=SCHOOL_NAME+' — School Management System',version='0.5.2',lifespan=lifespan)
 origins=[s.strip() for s in os.environ.get('SMS_CORS_ORIGINS','').split(',') if s.strip()]
 @app.middleware('http')
 async def protect_api_cache(request,call_next):
