@@ -2,6 +2,7 @@
 import unittest
 from datetime import date, timedelta
 import smoke
+from app.modules.demo_timetable import SUBJECTS
 
 
 class AcademicTests(unittest.TestCase):
@@ -36,15 +37,15 @@ class AcademicTests(unittest.TestCase):
         self.assertEqual(code,201)
         self.assertEqual(self.call('headteacher',f"/records/terms/{row['id']}",'DELETE')[0],200)
         _,subjects=self.call('teacher','/records/subjects')
-        self.assertEqual({s['name'] for s in subjects},{'Mathematics','Biology','English'})
+        self.assertEqual({s['name'] for s in subjects},{name for name,_,_ in SUBJECTS})
         math=next(s for s in subjects if s['name']=='Mathematics')
         self.assertEqual(self.call('admin',f"/records/subjects/{math['id']}",'DELETE')[0],409)
         self.assertEqual(self.call('admin','/records/subjects','POST',{'name':'mathematics','status':'Active'})[0],409)
-        code,subject=self.call('headteacher','/records/subjects','POST',{'name':'Physics','status':'Active','code':'PHY'})
+        code,subject=self.call('headteacher','/records/subjects','POST',{'name':'Economics','status':'Active','code':'Econ'})
         self.assertEqual(code,201)
         assessment={'student_id':1,'subject':'Unconfigured','assessment':'Test','score':5,'max_score':10,'date':date.today().isoformat()}
         self.assertEqual(self.call('teacher','/records/exams','POST',assessment)[0],422)
-        assessment['subject']='Physics'
+        assessment['subject']='Economics'
         code,exam=self.call('teacher','/records/exams','POST',assessment)
         self.assertEqual(code,201)
         self.assertEqual(self.call('admin',f"/records/subjects/{subject['id']}",'PUT',{'name':'Renamed','status':'Active'})[0],409)

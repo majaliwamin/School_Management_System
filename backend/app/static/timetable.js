@@ -10,11 +10,11 @@ function timetableDefaultDay(now=new Date()){const day=timetableToday(now);retur
 function timetableSort(a,b){return TIMETABLE_DAYS.indexOf(a.day)-TIMETABLE_DAYS.indexOf(b.day)||a.start_time.localeCompare(b.start_time)||a.end_time.localeCompare(b.end_time)||a.form.localeCompare(b.form,undefined,{numeric:true})||a.subject.localeCompare(b.subject)||Number(a.id)-Number(b.id)}
 function timetableTone(subject){let hash=0;for(const ch of String(subject).toLowerCase())hash=(hash*31+ch.charCodeAt(0))>>>0;return hash%6}
 function timetableBreak(name){return /^(?:morning |afternoon )?(?:break|recess|lunch(?: break)?|prayer(?: break)?|interval)$/i.test(String(name).trim())}
-function timetableModel(raw,classes,staff,filters={},periods=[]){
-  const classNames=new Map(classes.map(c=>[String(c.id),c.name])),teacherNames=new Map(staff.map(s=>[String(s.id),s.name]));
-  const all=raw.filter(r=>TIMETABLE_DAYS.includes(r.day)).map(r=>({...r,form:classNames.get(String(r.class_id))||'Form unavailable',teacher:teacherNames.get(String(r.teacher_id))||'Teacher unavailable'})).sort(timetableSort);
+function timetableModel(raw,classes,staff,filters={},periods=[],subjects=[]){
+  const classNames=new Map(classes.map(c=>[String(c.id),c.name])),teacherNames=new Map(staff.map(s=>[String(s.id),s.name])),subjectCodes=new Map(subjects.filter(s=>s.code?.trim()).map(s=>[s.name,s.code.trim()]));
+  const all=raw.filter(r=>TIMETABLE_DAYS.includes(r.day)).map(r=>({...r,subjectCode:subjectCodes.get(r.subject)||r.subject,form:classNames.get(String(r.class_id))||'Form unavailable',teacher:teacherNames.get(String(r.teacher_id))||'Teacher unavailable'})).sort(timetableSort);
   const query=String(filters.query||'').trim().toLowerCase();
-  const visible=all.filter(r=>(!filters.form||String(r.class_id)===String(filters.form))&&(!filters.teacher||String(r.teacher_id)===String(filters.teacher))&&(!query||[r.subject,r.form,r.teacher,r.room||'',r.day,r.start_time,r.end_time].join(' ').toLowerCase().includes(query)));
+  const visible=all.filter(r=>(!filters.form||String(r.class_id)===String(filters.form))&&(!filters.teacher||String(r.teacher_id)===String(filters.teacher))&&(!query||[r.subject,r.subjectCode,r.form,r.teacher,r.room||'',r.day,r.start_time,r.end_time].join(' ').toLowerCase().includes(query)));
   const configured=Array.isArray(periods)&&periods.length>0,slotsByTime=new Map();
   for(const p of periods||[]){const key=p.start_time+'|'+p.end_time;slotsByTime.set(key,{key,start:p.start_time,end:p.end_time,name:p.name,kind:timetableBreak(p.name)?'break':'period'})}
   // Keep every existing custom lesson visible, even if it is outside the standard template.
@@ -30,10 +30,11 @@ function timetableModel(raw,classes,staff,filters={},periods=[]){
   return {all,visible,slots,index,teachers,forms,configured,customCount:slots.filter(s=>s.kind==='custom').length};
 }
 function timetableEscape(s){return String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function timetableRoomShort(room){return String(room||'').replace(/^Block\s+([A-Z])\s*[·.\-]?\s*(\d+)$/i,(_,block,n)=>block.toUpperCase()+n).replace(/^Science Lab$/i,'Sci Lab').replace(/^Agriculture Plot$/i,'Agr Plot').replace(/^Computer Lab$/i,'Comp Lab')}
 function timetableLesson(row,canWrite,showForm){
   const esc=timetableEscape,tag=canWrite?'button':'div';
   return '<'+tag+' class="tt-lesson tt-tone-'+timetableTone(row.subject)+'"'+(canWrite?' type="button" data-edit="'+Number(row.id)+'" aria-label="'+esc('Edit '+row.subject+', '+row.form+', '+row.day+' '+row.start_time+' to '+row.end_time)+'"':'')+'>'+
-    (showForm?'<span class="tt-form-label">'+esc(row.form)+'</span>':'')+'<span class="tt-subject">'+esc(row.subject)+'</span><span class="tt-teacher">'+esc(row.teacher)+'</span>'+(row.room?'<span class="tt-room">'+esc(row.room)+'</span>':'')+'</'+tag+'>';
+    (showForm?'<span class="tt-form-label">'+esc(row.form)+'</span>':'')+'<span class="tt-subject" title="'+esc(row.subject)+'" aria-label="'+esc(row.subject)+'">'+esc(row.subjectCode||row.subject)+'</span><span class="tt-teacher">'+esc(row.teacher)+'</span>'+(row.room?'<span class="tt-room" title="'+esc(row.room)+'">'+esc(timetableRoomShort(row.room))+'</span>':'')+'</'+tag+'>';
 }
 function timetableCell(model,day,slot,form,options={}){
   const esc=timetableEscape,lessons=(model.index.get(day+'|'+slot.key)||[]).filter(r=>String(r.class_id)===form.id);
@@ -63,7 +64,7 @@ async function timetablePage(){
   if(active!=='timetable'||currentUser!==user||version!==timetableRequest)return;
   const classes=[...classesRaw].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));let periods=defaults.periods||[];
   currentModule=m;records=next;cache={...cache,timetable:next,classes,staff,subjects,lessonPeriods:periods.filter(p=>!timetableBreak(p.name))};
-  const initial=timetableModel(next,classes,staff,{},periods);
+  const initial=timetableModel(next,classes,staff,{},periods,subjects);
   if(!timetablePreferences)timetablePreferences={form:classes.length===1?String(classes[0].id):'',teacher:'',query:'',view:'day',day:timetableDefaultDay()};
   const state=timetablePreferences;
   if(state.form&&!classes.some(c=>String(c.id)===state.form))state.form='';
@@ -81,7 +82,7 @@ async function timetablePage(){
   const get=id=>root.querySelector('#'+id),current=()=>root.isConnected&&active==='timetable'&&currentUser===user;
   const scopeLabel=()=>state.form?classes.find(c=>String(c.id)===state.form)?.name||'Selected form':classes.length===1?classes[0].name:'All forms';
   const names=()=>[scopeLabel(),state.teacher?initial.teachers.find(t=>String(t.id)===state.teacher)?.name:null].filter(Boolean).join(' · ');
-  const model=()=>timetableModel(next,classes,staff,state,periods);
+  const model=()=>timetableModel(next,classes,staff,state,periods,subjects);
   const displayOptions=(printing=false)=>({canWrite:!printing&&m.can_write,showForm:!state.form&&classes.length!==1,today:printing?null:timetableToday(),day:state.day,form:state.form,filtered:!!(state.teacher||state.query)});
   function render(resetScroll=false){if(!current())return;const data=model(),o=displayOptions(),schedule=get('ttSchedule'),previous=schedule.querySelector('.tt-grid-scroll');const left=resetScroll?0:previous?.scrollLeft||0,top=resetScroll?0:previous?.scrollTop||0;
     get('ttScope').textContent=names()+(state.view==='day'?' · '+timetableDayShort(state.day):' · Weekly timetable');
@@ -112,4 +113,4 @@ async function timetablePage(){
   get('ttPrint').onclick=()=>{get('ttDrawer').close();const data=model(),print=document.createElement('div');print.id='ttPrintTarget';print.className=state.view==='week'?'tt-week-print':'tt-day-print';print.innerHTML='<header class="tt-print-header">'+schoolDocumentBrand()+'<h1>'+esc(names())+' · '+esc(state.view==='week'?'Weekly timetable':state.day)+'</h1>'+(state.query?'<p>Search: '+esc(state.query)+'</p>':'')+(demoMode?'<p>Demo schedule · fictional records</p>':'')+'</header>'+(state.view==='week'?timetableWeek(data,displayOptions(true)):timetableDay(data,displayOptions(true)));document.body.append(print);document.body.classList.add('tt-print');try{window.print()}finally{document.body.classList.remove('tt-print');print.remove()}};
   sync();
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={TIMETABLE_DAYS,timetableModel,timetableWeek,timetableDay,timetableTone,timetableBreak,timetableDayShort,timetableToday,timetableDefaultDay};
+if(typeof module!=='undefined'&&module.exports)module.exports={TIMETABLE_DAYS,timetableModel,timetableWeek,timetableDay,timetableTone,timetableBreak,timetableDayShort,timetableToday,timetableDefaultDay,timetableRoomShort};

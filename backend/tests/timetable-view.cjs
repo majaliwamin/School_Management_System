@@ -69,3 +69,15 @@ test('daily and weekly fit all four forms, including empty Form 4, without hidin
  }
  assert.match(timetableDay(m,{day:'Wednesday'}),/tt-daily tt-fit/);
 });
+
+test('subject codes render and filter without replacing canonical names, with compact room labels',()=>{
+ const subjects=[{name:'Mathematics',code:'Mat'},{name:'Biology',code:'Bio'}];
+ const m=timetableModel(rows.map(r=>r.id===1?{...r,room:'Block A · 01'}:r),classes,staff,{query:'Mat'},periods,subjects);
+ const html=timetableWeek(m,{canWrite:true});
+ assert.equal(m.visible.length,2);
+ assert.match(html,/title="Mathematics" aria-label="Mathematics">Mat<\/span>/);
+ assert.match(html,/title="Block A · 01">A01<\/span>/);
+ assert.match(html,/Edit Mathematics/);
+ const alias=timetableModel(rows,classes,staff,{query:'MTH'},periods,[{name:'Mathematics',code:'MTH'}]);
+ assert.equal(alias.visible.length,2);
+});
