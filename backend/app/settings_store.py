@@ -1,6 +1,22 @@
 """Academic calendar, configuration and immutable progression history."""
 from datetime import date
 
+# Illustrative timetable only. Administrators can replace every time and name.
+DEMO_PERIODS = (
+    ("Period 1", "08:00", "08:45"), ("Period 2", "09:00", "09:45"),
+    ("Period 3", "10:00", "10:45"), ("Break", "10:45", "11:00"),
+    ("Period 4", "11:00", "11:45"), ("Period 5", "11:45", "12:30"),
+    ("Lunch", "12:30", "13:30"), ("Period 6", "13:30", "14:15"),
+    ("Period 7", "14:15", "15:00"),
+)
+
+def init_demo_periods(con):
+    # Never replace administrator-configured periods, or re-seed after removal.
+    if con.execute("SELECT 1 FROM app_meta WHERE key='demo_period_schedule_v1'").fetchone():return
+    if not con.execute("SELECT 1 FROM school_periods LIMIT 1").fetchone() and not con.execute("SELECT 1 FROM audit_log WHERE module='lesson_periods' AND action='configure' LIMIT 1").fetchone():
+        con.executemany("INSERT INTO school_periods(name,start_time,end_time) VALUES(?,?,?)", DEMO_PERIODS)
+    con.execute("INSERT INTO app_meta(key,value) VALUES(?,?)", ("demo_period_schedule_v1","yes"))
+
 def init_settings(con,bootstrap=True):
     schema="""
     CREATE TABLE IF NOT EXISTS school_years(

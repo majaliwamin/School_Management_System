@@ -7,7 +7,7 @@ from .modules.exam_store import init_examinations
 from .modules.finance_store import init_finance
 from .storage import connect_storage
 from .security import password_error
-from .settings_store import init_settings
+from .settings_store import init_settings, init_demo_periods
 
 DEMO_PASSWORD='tayob'
 DEMO_ROLES=('admin','headteacher','teacher','bursar','student','parent')
@@ -83,6 +83,7 @@ def init_db(schema_only=False):
         init_examinations(con, demo)
         init_finance(con)
         init_settings(con)
+        if demo:init_demo_periods(con)
 
 
 

@@ -110,6 +110,7 @@ if(active==='timetable'&&Array.isArray(cache.lessonPeriods)&&cache.lessonPeriods
  const label=document.createElement('label');label.textContent='Lesson period (optional)';
  const picker=document.createElement('select');picker.add(new Option('Custom time',''));
  for(const p of cache.lessonPeriods)picker.add(new Option(p.name+' · '+p.start_time+'–'+p.end_time,String(p.id)));
+ const selected=cache.lessonPeriods.find(p=>p.start_time===r.start_time&&p.end_time===r.end_time);if(selected)picker.value=String(selected.id);
  picker.onchange=()=>{const p=cache.lessonPeriods.find(x=>String(x.id)===picker.value);if(p){$('recordForm').elements.start_time.value=p.start_time;$('recordForm').elements.end_time.value=p.end_time}};
  label.append(picker);$('formFields').prepend(label);
 }

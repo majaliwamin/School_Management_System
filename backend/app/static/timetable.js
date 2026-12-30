@@ -1,132 +1,105 @@
-/* Recurring weekly timetable, built from the existing scoped lesson records. */
+/* Worksheet-style weekly schedule. The configured school periods are the columns. */
 const TIMETABLE_DAYS=Object.freeze(['Monday','Tuesday','Wednesday','Thursday','Friday']);
 let timetablePreferences=null,timetableRequest=0;
 function resetTimetable(){timetablePreferences=null;timetableRequest++}
 function timetableToday(){
   try{return new Intl.DateTimeFormat('en-GB',{weekday:'long',timeZone:'Africa/Blantyre'}).format(new Date())}catch{return new Intl.DateTimeFormat('en-GB',{weekday:'long'}).format(new Date())}
 }
-function timetableSort(a,b){
-  return TIMETABLE_DAYS.indexOf(a.day)-TIMETABLE_DAYS.indexOf(b.day)||
-    a.start_time.localeCompare(b.start_time)||a.end_time.localeCompare(b.end_time)||
-    a.form.localeCompare(b.form,undefined,{numeric:true})||a.subject.localeCompare(b.subject)||Number(a.id)-Number(b.id);
-}
-function timetableTone(subject){
-  let hash=0;for(const ch of String(subject).toLowerCase())hash=(hash*31+ch.charCodeAt(0))>>>0;
-  return hash%6;
-}
-function timetableModel(raw,classes,staff,filters={}){
-  const classNames=new Map(classes.map(c=>[String(c.id),c.name]));
-  const teacherNames=new Map(staff.map(s=>[String(s.id),s.name]));
+function timetableSort(a,b){return TIMETABLE_DAYS.indexOf(a.day)-TIMETABLE_DAYS.indexOf(b.day)||a.start_time.localeCompare(b.start_time)||a.end_time.localeCompare(b.end_time)||a.form.localeCompare(b.form,undefined,{numeric:true})||a.subject.localeCompare(b.subject)||Number(a.id)-Number(b.id)}
+function timetableTone(subject){let hash=0;for(const ch of String(subject).toLowerCase())hash=(hash*31+ch.charCodeAt(0))>>>0;return hash%6}
+function timetableBreak(name){return /^(?:morning |afternoon )?(?:break|recess|lunch(?: break)?|prayer(?: break)?|interval)$/i.test(String(name).trim())}
+function timetableModel(raw,classes,staff,filters={},periods=[]){
+  const classNames=new Map(classes.map(c=>[String(c.id),c.name])),teacherNames=new Map(staff.map(s=>[String(s.id),s.name]));
   const all=raw.filter(r=>TIMETABLE_DAYS.includes(r.day)).map(r=>({...r,form:classNames.get(String(r.class_id))||'Form unavailable',teacher:teacherNames.get(String(r.teacher_id))||'Teacher unavailable'})).sort(timetableSort);
   const query=String(filters.query||'').trim().toLowerCase();
-  const visible=all.filter(r=>(!filters.form||String(r.class_id)===String(filters.form))&&
-    (!filters.teacher||String(r.teacher_id)===String(filters.teacher))&&
-    (!query||[r.subject,r.form,r.teacher,r.room||'',r.day,r.start_time,r.end_time].join(' ').toLowerCase().includes(query)));
-  // Use exact recorded ranges rather than assuming fixed period lengths.
-  // Even a filtered form retains the actual time rows of the accessible school timetable.
-  const slots=[...new Map(all.map(r=>[r.start_time+'|'+r.end_time,{key:r.start_time+'|'+r.end_time,start:r.start_time,end:r.end_time}])).values()]
-    .sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end));
-  const index=new Map();
-  for(const row of visible){
-    const key=row.day+'|'+row.start_time+'|'+row.end_time;
-    if(!index.has(key))index.set(key,[]);
-    index.get(key).push(row);
-  }
+  const visible=all.filter(r=>(!filters.form||String(r.class_id)===String(filters.form))&&(!filters.teacher||String(r.teacher_id)===String(filters.teacher))&&(!query||[r.subject,r.form,r.teacher,r.room||'',r.day,r.start_time,r.end_time].join(' ').toLowerCase().includes(query)));
+  const configured=Array.isArray(periods)&&periods.length>0,slotsByTime=new Map();
+  for(const p of periods||[]){const key=p.start_time+'|'+p.end_time;slotsByTime.set(key,{key,start:p.start_time,end:p.end_time,name:p.name,kind:timetableBreak(p.name)?'break':'period'})}
+  // Keep every existing custom lesson visible, even if it is outside the standard template.
+  // Derive periods from recorded ranges only when no template has been saved.
+  for(const r of all){const key=r.start_time+'|'+r.end_time;if(!slotsByTime.has(key))slotsByTime.set(key,{key,start:r.start_time,end:r.end_time,name:'',kind:configured?'custom':'period'});else if(slotsByTime.get(key).kind==='break')slotsByTime.set(key,{...slotsByTime.get(key),kind:'custom',name:slotsByTime.get(key).name+' (lesson)'})}
+  const slots=[...slotsByTime.values()].sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end));
+  slots.forEach((s,i)=>{if(!s.name)s.name=s.kind==='custom'?'Custom time':'Period '+(i+1)});
+  const index=new Map();for(const r of visible){const key=r.day+'|'+r.start_time+'|'+r.end_time;if(!index.has(key))index.set(key,[]);index.get(key).push(r)}
   const teachers=staff.filter(s=>all.some(r=>String(r.teacher_id)===String(s.id))).sort((a,b)=>a.name.localeCompare(b.name));
-  return {all,visible,slots,index,teachers};
+  return {all,visible,slots,index,teachers,configured,customCount:slots.filter(s=>s.kind==='custom').length};
 }
 function timetableEscape(s){return String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function timetableLesson(row,canWrite,showForm){
-  const esc=timetableEscape, tag=canWrite?'button':'div';
+  const esc=timetableEscape,tag=canWrite?'button':'div';
   return '<'+tag+' class="tt-lesson tt-tone-'+timetableTone(row.subject)+'"'+(canWrite?' type="button" data-edit="'+Number(row.id)+'" aria-label="'+esc('Edit '+row.subject+', '+row.form+', '+row.day+' '+row.start_time+' to '+row.end_time)+'"':'')+'>'+
-    '<span class="tt-subject">'+esc(row.subject)+'</span>'+
-    (showForm?'<span class="tt-form-label">'+esc(row.form)+'</span>':'')+
-    '<span class="tt-teacher">'+esc(row.teacher)+'</span>'+
-    (row.room?'<span class="tt-room">'+esc(row.room)+'</span>':'')+
-    '</'+tag+'>';
+    (showForm?'<span class="tt-form-label">'+esc(row.form)+'</span>':'')+'<span class="tt-subject">'+esc(row.subject)+'</span><span class="tt-teacher">'+esc(row.teacher)+'</span>'+(row.room?'<span class="tt-room">'+esc(row.room)+'</span>':'')+'</'+tag+'>';
 }
+function timetableCell(model,day,slot,options={}){
+  const esc=timetableEscape,lessons=model.index.get(day+'|'+slot.key)||[],showForm=options.showForm!==false;
+  if(lessons.length)return lessons.map(r=>timetableLesson(r,!!options.canWrite,showForm)).join('');
+  if(slot.kind==='break')return '<span class="tt-break-label">'+esc(slot.name)+'</span>';
+  // A filter may hide a scheduled lesson; don't imply an occupied cell is free.
+  const occupied=model.all.some(r=>r.day===day&&r.start_time<slot.end&&r.end_time>slot.start&&(!options.form||String(r.class_id)===String(options.form)));
+  if(options.canWrite&&!occupied&&!options.filtered)return '<button type="button" class="tt-cell-add" data-tt-add="'+esc(day)+'" data-start="'+esc(slot.start)+'" data-end="'+esc(slot.end)+'" aria-label="'+esc('Add lesson, '+day+', '+slot.name+' '+slot.start+' to '+slot.end)+'"><span aria-hidden="true">+</span></button>';
+  return '<span class="tt-blank" aria-label="'+(occupied?'Lesson outside current selection':'No lesson scheduled')+'">'+(occupied?'·':'')+'</span>';
+}
+function timetablePeriodHeader(slot){return '<th scope="col" class="tt-period-head tt-'+slot.kind+'"><strong>'+timetableEscape(slot.name)+'</strong><span>'+timetableEscape(slot.start)+'–'+timetableEscape(slot.end)+'</span></th>'}
 function timetableWeek(model,options={}){
-  const esc=timetableEscape,today=options.today,canWrite=!!options.canWrite,showForm=options.showForm!==false;
-  return '<div class="tt-grid-scroll" tabindex="0" role="region" aria-label="Weekly timetable, scroll horizontally to view all weekdays"><table class="tt-grid" aria-label="Monday to Friday lesson timetable">'+
-    '<colgroup><col class="tt-time-col">'+TIMETABLE_DAYS.map(()=>'<col>').join('')+'</colgroup>'+
-    '<thead><tr><th scope="col" class="tt-time">Time</th>'+TIMETABLE_DAYS.map(day=>'<th scope="col"'+(day===today?' class="tt-current-day"':'')+'><span>'+day+'</span>'+(day===today?'<small>Today</small>':'')+'</th>').join('')+'</tr></thead>'+
-    '<tbody>'+model.slots.map(slot=>'<tr><th scope="row" class="tt-time"><strong>'+esc(slot.start)+'</strong><span>'+esc(slot.end)+'</span></th>'+
-      TIMETABLE_DAYS.map(day=>{const lessons=model.index.get(day+'|'+slot.key)||[];return '<td'+(day===today?' class="tt-current-cell"':'')+'>'+(lessons.length?lessons.map(r=>timetableLesson(r,canWrite,showForm)).join(''):'<span class="tt-blank" aria-label="No lesson in this time range">—</span>')+'</td>'}).join('')+'</tr>').join('')+
-    (model.slots.length?'':'<tr><td colspan="6" class="tt-empty">No teaching periods scheduled yet.</td></tr>')+'</tbody></table></div>';
+  const esc=timetableEscape,today=options.today;
+  return '<div class="tt-grid-scroll" tabindex="0" role="region" aria-label="Weekly timetable spreadsheet; scroll horizontally for more periods"><table class="tt-grid" style="--tt-sheet-width:'+Math.max(360,105+model.slots.reduce((sum,s)=>sum+(s.kind==='break'?73:122),0))+'px" aria-label="Monday to Friday lesson timetable">'+
+    '<colgroup><col class="tt-day-col">'+model.slots.map(s=>'<col class="tt-col-'+s.kind+'">').join('')+'</colgroup><thead><tr><th scope="col" class="tt-day-head">DAY / PERIOD</th>'+model.slots.map(timetablePeriodHeader).join('')+'</tr></thead><tbody>'+
+    TIMETABLE_DAYS.map(day=>'<tr'+(day===today?' class="tt-today-row"':'')+'><th scope="row" class="tt-day-head"><span>'+esc(day)+'</span></th>'+(model.slots.length?model.slots.map(slot=>'<td class="tt-sheet-cell tt-'+slot.kind+'">'+timetableCell(model,day,slot,options)+'</td>').join(''):'<td class="tt-sheet-cell tt-empty-cell">No periods defined</td>')+'</tr>').join('')+'</tbody></table></div>';
 }
 function timetableDay(model,options={}){
-  const esc=timetableEscape,day=options.day,canWrite=!!options.canWrite,showForm=options.showForm!==false;
-  const lessons=model.visible.filter(r=>r.day===day);
-  if(!lessons.length)return '<div class="tt-empty"><strong>No lessons scheduled</strong><span>'+esc(day)+' · '+esc(options.scope||'Selected filters')+'</span></div>';
-  const slots=model.slots.filter(slot=>model.index.has(day+'|'+slot.key));
-  return '<div class="tt-agenda" aria-label="'+esc(day)+' timetable">'+slots.map(slot=>'<div class="tt-agenda-row"><div class="tt-agenda-time"><strong>'+esc(slot.start)+'</strong><span>'+esc(slot.end)+'</span></div><div class="tt-agenda-lessons">'+model.index.get(day+'|'+slot.key).map(r=>timetableLesson(r,canWrite,showForm)).join('')+'</div></div>').join('')+'</div>';
+  const esc=timetableEscape,day=options.day;
+  return '<div class="tt-grid-scroll tt-daily-scroll" tabindex="0" role="region" aria-label="'+esc(day)+' timetable spreadsheet"><table class="tt-grid tt-daily" aria-label="'+esc(day)+' lesson timetable"><colgroup><col class="tt-day-col"><col></colgroup><thead><tr><th scope="col" class="tt-day-head">PERIOD / TIME</th><th scope="col" class="tt-period-head"><strong>'+esc(day)+'</strong></th></tr></thead><tbody>'+
+    (model.slots.length?model.slots.map(slot=>'<tr><th scope="row" class="tt-day-head tt-period-row"><strong>'+esc(slot.name)+'</strong><span>'+esc(slot.start)+'–'+esc(slot.end)+'</span></th><td class="tt-sheet-cell tt-'+slot.kind+'">'+timetableCell(model,day,slot,options)+'</td></tr>').join(''):'<tr><td colspan="2" class="tt-empty-cell">No periods defined</td></tr>')+'</tbody></table></div>';
 }
 async function timetablePage(){
-  const version=++timetableRequest, user=currentUser, m=modules.find(x=>x.slug==='timetable');
+  const version=++timetableRequest,user=currentUser,m=modules.find(x=>x.slug==='timetable');
   const [next,classesRaw,staff,subjects,defaults]=await Promise.all([api('/records/timetable'),api('/records/classes'),api('/records/staff'),api('/records/subjects'),api('/operations/defaults')]);
   if(active!=='timetable'||currentUser!==user||version!==timetableRequest)return;
-  const classes=[...classesRaw].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
-  currentModule=m;records=next;cache={...cache,timetable:next,classes,staff,subjects,lessonPeriods:defaults.periods};
-  const initial=timetableModel(next,classes,staff);
+  const classes=[...classesRaw].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));let periods=defaults.periods||[];
+  currentModule=m;records=next;cache={...cache,timetable:next,classes,staff,subjects,lessonPeriods:periods.filter(p=>!timetableBreak(p.name))};
+  const initial=timetableModel(next,classes,staff,{},periods);
   if(!timetablePreferences)timetablePreferences={form:classes.length===1?String(classes[0].id):'',teacher:'',query:'',view:'week',day:TIMETABLE_DAYS.includes(timetableToday())?timetableToday():'Monday'};
   const state=timetablePreferences;
   if(state.form&&!classes.some(c=>String(c.id)===state.form))state.form='';
   if(state.teacher&&!initial.teachers.some(s=>String(s.id)===state.teacher))state.teacher='';
   const option=(value,label)=>'<option value="'+esc(value)+'">'+esc(label)+'</option>';
   const root=document.createElement('div');root.className='tt-workspace';
-  root.innerHTML='<div class="page-heading tt-heading"><div><h1>Timetable</h1><p>Weekly teaching schedule · Monday–Friday</p></div><div class="tt-heading-actions">'+
-    (m.can_write?'<button class="primary" type="button" id="ttAdd">＋ Add lesson</button>':'')+
-    '<button class="secondary" type="button" id="ttPrint">Print / PDF</button></div></div>'+
-    '<section class="panel tt-panel"><div class="tt-controls">'+
-    '<div class="tt-form-tabs" role="group" aria-label="Select form">'+(classes.length>1?'<button type="button" data-form="">All forms</button>':'')+
-    classes.map(c=>'<button type="button" data-form="'+Number(c.id)+'">'+esc(c.name)+'</button>').join('')+'</div>'+
-    '<div class="tt-filter-row"><label class="tt-filter">Teacher<select id="ttTeacher">'+option('','All teachers')+initial.teachers.map(t=>option(t.id,t.name)).join('')+'</select></label>'+
-    '<label class="tt-filter tt-search">Search lessons<input type="search" id="ttSearch" placeholder="Subject, room or teacher" aria-label="Search lessons" value="'+esc(state.query)+'"></label>'+
-    '<div class="tt-view-switch" role="group" aria-label="Timetable view"><button type="button" data-tt-view="week">Week</button><button type="button" data-tt-view="day">Day</button></div></div></div>'+
-    '<div class="tt-schedule-heading"><div><h2 id="ttScope"></h2><p class="subtle" id="ttCount" aria-live="polite"></p></div><div class="tt-day-nav" id="ttDays" role="group" aria-label="Choose weekday">'+TIMETABLE_DAYS.map(d=>'<button type="button" data-tt-day="'+d+'" aria-label="'+d+'">'+d.slice(0,3)+'</button>').join('')+'</div></div>'+
-    '<div id="ttNotice" class="tt-notice hidden"></div><p id="ttSwipe" class="tt-swipe subtle">Swipe sideways to see all weekdays. Switch to Day for a full-width schedule.</p><div id="ttSchedule"></div></section>';
+  root.innerHTML='<header class="tt-sheet-toolbar"><div class="tt-sheet-title"><h1 id="ttScope"></h1><span id="ttSheetMeta" class="tt-sheet-meta"></span></div><button type="button" class="secondary tt-options-button" id="ttOptions" aria-haspopup="dialog" aria-label="Timetable options"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="white"/><circle cx="16" cy="12" r="2" fill="white"/><circle cx="10" cy="17" r="2" fill="white"/></svg> Options</button></header>'+
+    '<section class="tt-sheet" aria-label="Timetable"><div id="ttSchedule"></div><div class="tt-sheet-footer"><span id="ttCount" aria-live="polite"></span><span class="tt-scroll-hint">Swipe for more periods →</span></div></section>'+
+    '<dialog class="tt-side-drawer" id="ttDrawer" aria-labelledby="ttDrawerTitle"><div class="tt-drawer-header"><h2 id="ttDrawerTitle">Timetable options</h2><button class="icon-btn" type="button" id="ttClose" aria-label="Close timetable options">×</button></div><div class="tt-drawer-body">'+
+    '<section class="tt-drawer-section"><label>Form<select id="ttForm">'+(classes.length>1?option('','All forms'):'')+classes.map(c=>option(c.id,c.name)).join('')+'</select></label><label>Teacher<select id="ttTeacher">'+option('','All teachers')+initial.teachers.map(t=>option(t.id,t.name)).join('')+'</select></label><label>Search<input type="search" id="ttSearch" placeholder="Subject, room or teacher"></label><label>View<select id="ttView">'+option('week','Weekly spreadsheet')+option('day','Single day')+'</select></label><label id="ttDayLabel">Day<select id="ttDay">'+TIMETABLE_DAYS.map(d=>option(d,d)).join('')+'</select></label><button type="button" class="secondary" id="ttClear">Reset filters</button></section>'+
+    '<section class="tt-drawer-section">'+(m.can_write?'<button class="primary" type="button" id="ttAdd">＋ Add lesson</button>':'')+'<button class="secondary" type="button" id="ttPrint">Print / PDF</button></section>'+
+    (m.can_write?'<details class="tt-period-settings"><summary>Define school periods</summary><p class="subtle">Set period names and times. Existing lessons keep their recorded times; unmatched times appear as custom columns. Use names Break or Lunch for non-teaching intervals.</p><form id="ttPeriodForm"><div id="ttPeriodRows"></div><div class="tt-period-actions"><button class="secondary" id="ttPeriodAdd" type="button">＋ Add period</button><button class="primary" type="submit">Save periods</button></div><p class="error" role="alert" id="ttPeriodError"></p></form></details>':'')+'</div></dialog>';
   $('content').replaceChildren(root);
-  const get=id=>root.querySelector('#'+id);
-  const current=()=>root.isConnected&&active==='timetable'&&currentUser===user;
+  const get=id=>root.querySelector('#'+id),current=()=>root.isConnected&&active==='timetable'&&currentUser===user;
   const scopeLabel=()=>state.form?classes.find(c=>String(c.id)===state.form)?.name||'Selected form':classes.length===1?classes[0].name:'All forms';
   const names=()=>[scopeLabel(),state.teacher?initial.teachers.find(t=>String(t.id)===state.teacher)?.name:null].filter(Boolean).join(' · ');
-  function render(){
-    if(!current())return;
-    const model=timetableModel(next,classes,staff,state);
-    for(const btn of root.querySelectorAll('[data-form]')){const selected=btn.dataset.form===state.form;btn.classList.toggle('tt-selected',selected);btn.setAttribute('aria-pressed',String(selected))}
-    for(const btn of root.querySelectorAll('[data-tt-view]')){const selected=btn.dataset.ttView===state.view;btn.classList.toggle('tt-selected',selected);btn.setAttribute('aria-pressed',String(selected))}
-    for(const btn of root.querySelectorAll('[data-tt-day]')){const selected=btn.dataset.ttDay===state.day;btn.classList.toggle('tt-selected',selected);btn.setAttribute('aria-pressed',String(selected))}
-    get('ttDays').classList.toggle('hidden',state.view!=='day');
-    get('ttSwipe').classList.toggle('hidden',state.view!=='week');
-    get('ttScope').textContent=names()+(state.view==='day'?' · '+state.day:'');
-    const count=state.view==='day'?model.visible.filter(r=>r.day===state.day).length:model.visible.length;
-    get('ttCount').textContent=count+' '+(count===1?'lesson':'lessons')+(state.view==='week'?' per week':'');
-    const noMatches=!model.visible.length&&model.all.length>0&&state.view==='week';
-    get('ttNotice').classList.toggle('hidden',!noMatches);
-    get('ttNotice').textContent=noMatches?'No lessons match this selection.':'';
-    const options={canWrite:m.can_write,showForm:!state.form&&classes.length!==1,today:timetableToday(),day:state.day,scope:names()};
-    get('ttSchedule').innerHTML=state.view==='day'?timetableDay(model,options):timetableWeek(model,options);
+  const model=()=>timetableModel(next,classes,staff,state,periods);
+  const displayOptions=(printing=false)=>({canWrite:!printing&&m.can_write,showForm:!state.form&&classes.length!==1,today:printing?null:timetableToday(),day:state.day,form:state.form,filtered:!!(state.teacher||state.query)});
+  function render(){if(!current())return;const data=model(),o=displayOptions(),schedule=get('ttSchedule'),previous=schedule.querySelector('.tt-grid-scroll');const left=previous?.scrollLeft||0,top=previous?.scrollTop||0;
+    get('ttScope').textContent=names()+(state.view==='day'?' · '+state.day:' · Weekly timetable');
+    get('ttSheetMeta').textContent=[defaults.active_term?.name,defaults.active_year?.name,data.configured?'':'Periods from recorded lessons',data.customCount?data.customCount+' custom '+(data.customCount===1?'time':'times'):''].filter(Boolean).join(' · ');
+    get('ttCount').textContent=(state.view==='day'?data.visible.filter(r=>r.day===state.day).length:data.visible.length)+' lessons · '+data.slots.filter(s=>s.kind!=='break').length+' periods'+(data.visible.length?'': ' · No lessons scheduled');
+    get('ttDayLabel').classList.toggle('hidden',state.view!=='day');
+    schedule.innerHTML=state.view==='day'?timetableDay(data,o):timetableWeek(data,o);
+    const scroll=schedule.querySelector('.tt-grid-scroll');scroll.scrollLeft=left;scroll.scrollTop=top;
   }
-  get('ttTeacher').value=state.teacher;
-  get('ttTeacher').onchange=()=>{state.teacher=get('ttTeacher').value;render()};
+  function sync(){get('ttForm').value=state.form||((classes.length===1)?String(classes[0].id):'');get('ttTeacher').value=state.teacher;get('ttSearch').value=state.query;get('ttView').value=state.view;get('ttDay').value=state.day;render()}
+  get('ttOptions').onclick=()=>get('ttDrawer').showModal();
+  get('ttClose').onclick=()=>get('ttDrawer').close();
+  for(const [id,key] of [['ttForm','form'],['ttTeacher','teacher'],['ttView','view'],['ttDay','day']])get(id).onchange=()=>{state[key]=get(id).value;render()};
   get('ttSearch').oninput=()=>{state.query=get('ttSearch').value;render()};
-  for(const btn of root.querySelectorAll('[data-form]'))btn.onclick=()=>{state.form=btn.dataset.form;render()};
-  for(const btn of root.querySelectorAll('[data-tt-view]'))btn.onclick=()=>{state.view=btn.dataset.ttView;render()};
-  for(const btn of root.querySelectorAll('[data-tt-day]'))btn.onclick=()=>{state.day=btn.dataset.ttDay;render()};
-  if(m.can_write)get('ttAdd').onclick=()=>{
-    const defaults={...(state.form?{class_id:Number(state.form)}:classes.length===1?{class_id:classes[0].id}:{}),
-      ...(state.teacher?{teacher_id:Number(state.teacher)}:{}),...(state.view==='day'?{day:state.day}:{})};
-    openEditor(null,defaults);
-  };
-  get('ttPrint').onclick=()=>{
-    const model=timetableModel(next,classes,staff,state), print=document.createElement('div');
-    print.id='ttPrintTarget';print.className=state.view==='week'?'tt-week-print':'tt-day-print';
-    const options={showForm:!state.form&&classes.length!==1,day:state.day,scope:names()};
-    print.innerHTML='<header class="tt-print-header">'+schoolDocumentBrand()+'<h1>'+esc(state.view==='week'?'Weekly teaching timetable':state.day+' teaching timetable')+'</h1><p>'+esc(names())+(state.query?' · Search: '+esc(state.query):'')+'</p>'+(demoMode?'<p>Demo schedule · fictional records</p>':'')+'</header>'+
-      (state.view==='day'?timetableDay(model,options):timetableWeek(model,options));
-    document.body.append(print);document.body.classList.add('tt-print');
-    try{window.print()}finally{document.body.classList.remove('tt-print');print.remove()}
-  };
-  render();
+  get('ttClear').onclick=()=>{state.form=classes.length===1?String(classes[0].id):'';state.teacher='';state.query='';state.view='week';sync()};
+  function addLesson(cell={}){get('ttDrawer').close();openEditor(null,{...(state.form?{class_id:Number(state.form)}:classes.length===1?{class_id:classes[0].id}:{}),...(state.teacher?{teacher_id:Number(state.teacher)}:{}),...(state.view==='day'?{day:state.day}:{}),...cell})}
+  if(m.can_write){
+    get('ttAdd').onclick=()=>addLesson();
+    get('ttSchedule').onclick=e=>{const btn=e.target.closest('[data-tt-add]');if(btn)addLesson({day:btn.dataset.ttAdd,start_time:btn.dataset.start,end_time:btn.dataset.end})};
+    const list=get('ttPeriodRows');
+    function periodRow(p={}){if(list.children.length>=30)return;const row=document.createElement('div');row.className='tt-period-edit';row.innerHTML='<label>Name<input name="name" maxlength="60" required value="'+esc(p.name||'')+'"></label><label>Start<input name="start_time" type="time" required value="'+esc(p.start_time||'')+'"></label><label>End<input name="end_time" type="time" required value="'+esc(p.end_time||'')+'"></label><button type="button" class="row-btn delete" aria-label="Remove period">×</button>';row.querySelector('button').onclick=()=>row.remove();list.append(row)}
+    periods.forEach(periodRow);get('ttPeriodAdd').onclick=()=>periodRow();
+    get('ttPeriodForm').onsubmit=async e=>{e.preventDefault();const error=get('ttPeriodError'),btn=e.target.querySelector('[type=submit]');error.textContent='';btn.disabled=true;try{const payload=[...list.children].map(row=>Object.fromEntries([...row.querySelectorAll('input')].map(i=>[i.name,i.value])));const saved=await api('/operations/periods',{method:'PUT',body:JSON.stringify({periods:payload})});if(!current())return;periods=saved;cache.lessonPeriods=periods.filter(p=>!timetableBreak(p.name));render();toast('School periods saved');get('ttDrawer').close()}catch(err){error.textContent=err.message}finally{btn.disabled=false}};
+  }
+  get('ttPrint').onclick=()=>{get('ttDrawer').close();const data=model(),print=document.createElement('div');print.id='ttPrintTarget';print.className=state.view==='week'?'tt-week-print':'tt-day-print';print.innerHTML='<header class="tt-print-header">'+schoolDocumentBrand()+'<h1>'+esc(names())+' · '+esc(state.view==='week'?'Weekly timetable':state.day)+'</h1>'+(state.query?'<p>Search: '+esc(state.query)+'</p>':'')+(demoMode?'<p>Demo schedule · fictional records</p>':'')+'</header>'+(state.view==='week'?timetableWeek(data,displayOptions(true)):timetableDay(data,displayOptions(true)));document.body.append(print);document.body.classList.add('tt-print');try{window.print()}finally{document.body.classList.remove('tt-print');print.remove()}};
+  sync();
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={TIMETABLE_DAYS,timetableModel,timetableWeek,timetableDay,timetableTone};
+if(typeof module!=='undefined'&&module.exports)module.exports={TIMETABLE_DAYS,timetableModel,timetableWeek,timetableDay,timetableTone,timetableBreak};
