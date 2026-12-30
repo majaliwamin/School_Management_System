@@ -1,6 +1,6 @@
 /* Schedule model and spreadsheet HTML tests, independent of browser installation. */
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {TIMETABLE_DAYS,timetableModel,timetableWeek,timetableDay,timetableTone,timetableBreak}=require('../app/static/timetable.js');
+const {TIMETABLE_DAYS,timetableModel,timetableWeek,timetableDay,timetableTone,timetableBreak,timetableToday,timetableDefaultDay}=require('../app/static/timetable.js');
 const classes=[{id:4,name:'Form 4'},{id:2,name:'Form 2'},{id:1,name:'Form 1'}];
 const staff=[{id:1,name:'Amina Phiri'},{id:2,name:'Mariam Banda'}];
 const rows=[
@@ -36,7 +36,7 @@ test('master spreadsheet: form headers, abbreviated day groups, periods, editabl
 });
 test('day grid retains every period and the same form headings',()=>{
  const m=timetableModel(rows,classes,staff,{},periods),html=timetableDay(m,{day:'Tuesday'});
- assert.match(html,/Chemistry/);assert.match(html,/Period 3/);assert.match(html,/Break/);assert.match(html,/<span>TUE<\/span>/);assert.doesNotMatch(html,/Mathematics|Biology|tt-form-label|<span>MON<\/span>/);assert.equal((html.match(/<tr class=/g)||[]).length,6);
+ assert.match(html,/Chemistry/);assert.match(html,/Period 3/);assert.match(html,/Break/);assert.match(html,/aria-label="Tuesday"/);assert.doesNotMatch(html,/class="tt-day-col"/);assert.doesNotMatch(html,/Mathematics|Biology|tt-form-label|<span>MON<\/span>/);assert.equal((html.match(/<tr class=/g)||[]).length,6);
 });
 test('role scoped forms and independent form occupancy',()=>{
  const m=timetableModel(rows.filter(r=>r.class_id===1),[classes[2]],staff,{},periods);
@@ -51,4 +51,21 @@ test('filtered lessons are not rendered as free additions; break cells stay non-
 test('safe rendering, deterministic subject colors, no records or configured periods',()=>{
  const danger={...rows[0],subject:'<script>alert(1)</script>',room:'<img src=x onerror=x>'};const html=timetableWeek(timetableModel([danger],classes,staff),{canWrite:true});assert.doesNotMatch(html,/<script>|<img/);assert.match(html,/&lt;script&gt;/);assert.equal(timetableTone('Biology'),timetableTone('biology'));
  assert.match(timetableWeek(timetableModel([],classes,staff)),/No periods defined/);assert.match(timetableWeek(timetableModel([],classes,staff,{},periods)),/Period 1/);
+});
+
+test('today is the first teaching day view in Malawi time; weekends open Monday',()=>{
+ const week=TIMETABLE_DAYS.map((d,i)=>new Date(Date.UTC(2026,11,28+i,12)));
+ assert.deepEqual(week.map(timetableDefaultDay),TIMETABLE_DAYS);
+ assert.equal(timetableToday(new Date('2026-12-29T22:30:00Z')),'Wednesday');
+ assert.equal(timetableDefaultDay(new Date('2027-01-02T12:00:00Z')),'Monday');
+ assert.equal(timetableDefaultDay(new Date('2027-01-03T12:00:00Z')),'Monday');
+});
+test('daily and weekly fit all four forms, including empty Form 4, without hiding Form 3',()=>{
+ const allForms=[...classes,{id:3,name:'Form 3'}],m=timetableModel(rows,allForms,staff,{},periods);
+ for(const html of [timetableDay(m,{day:'Wednesday',canWrite:true}),timetableWeek(m,{canWrite:true})]){
+  assert.match(html,/tt-fit/);
+  assert.deepEqual([...html.matchAll(/class="tt-form-head">([^<]+)</g)].map(x=>x[1]),['Form 1','Form 2','Form 3','Form 4']);
+  assert.match(html,/data-tt-add="Wednesday" data-class-id="4"/);
+ }
+ assert.match(timetableDay(m,{day:'Wednesday'}),/tt-daily tt-fit/);
 });
