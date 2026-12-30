@@ -5,6 +5,7 @@ import math, re, sqlite3
 from fastapi import APIRouter, Depends, HTTPException
 from ..auth import current_user
 from ..db import connect
+from ..settings_store import sync_years, current_calendar
 from .catalog import MODULES, BY_SLUG
 from .finance_store import minor, protect_legacy_fee, linked_money, mwk
 from ..permissions import READ, WRITE, require, scope, check_row, check_write_scope, public_record
@@ -75,6 +76,12 @@ def check_timetable(con,m,row,record_id=0):
 
 def check_academic(con,m,row,record_id=0):
     if m.slug=='terms':
+        year=con.execute('SELECT * FROM school_years WHERE name=? AND configured=1',(row['academic_year'],)).fetchone()
+        if year and (row['start_date']<year['start_date'] or row['end_date']>year['end_date']):
+            raise HTTPException(422,'Term dates must be within the configured academic year')
+        if record_id and current_calendar(con)['active_term'] and current_calendar(con)['active_term']['id']==record_id:
+            previous=con.execute('SELECT academic_year FROM terms WHERE id=?',(record_id,)).fetchone()
+            if previous['academic_year']!=row['academic_year']:raise HTTPException(409,'Activate another term before changing the active term year')
         if con.execute('SELECT 1 FROM terms WHERE id!=? AND start_date<=? AND end_date>=?',(record_id,row['end_date'],row['start_date'])).fetchone():
             raise HTTPException(409,'Academic terms cannot overlap')
     if m.slug=='subjects':
@@ -115,6 +122,7 @@ def create_record(slug: str,body:dict,user=Depends(current_user)):
             check_academic(con,m,row)
             cur=con.execute(f'INSERT INTO {m.slug} ({",".join(row)}) VALUES ({",".join("?" for _ in row)})',tuple(row.values()))
             id=cur.lastrowid
+            if slug=='terms':sync_years(con)
             con.execute('INSERT INTO audit_log(actor,action,module,record_id) VALUES(?,?,?,?)',(user['username'],'create',slug,id))
             return dict(con.execute(f'SELECT * FROM {m.slug} WHERE id=?',(id,)).fetchone())
     except sqlite3.IntegrityError as exc: raise integrity_error(exc)
@@ -132,6 +140,7 @@ def update_record(slug:str,record_id:int,body:dict,user=Depends(current_user)):
             check_academic(con,m,row,record_id)
             cur=con.execute(f'UPDATE {m.slug} SET '+','.join(k+'=?' for k in row)+' WHERE id=?',(*row.values(),record_id))
             if not cur.rowcount: raise HTTPException(404,'Record not found')
+            if slug=='terms':sync_years(con)
             con.execute('INSERT INTO audit_log(actor,action,module,record_id) VALUES(?,?,?,?)',(user['username'],'update',slug,record_id))
             return dict(con.execute(f'SELECT * FROM {m.slug} WHERE id=?',(record_id,)).fetchone())
     except sqlite3.IntegrityError as exc: raise integrity_error(exc)
@@ -143,6 +152,8 @@ def delete_record(slug:str,record_id:int,user=Depends(current_user)):
         with connect() as con:
             con.execute('BEGIN IMMEDIATE')
             check_row(con,user,slug,record_id)
+            if slug=='terms' and current_calendar(con)['active_term'] and current_calendar(con)['active_term']['id']==record_id:
+                raise HTTPException(409,'Activate another term before deleting this term')
             if slug=='fees' and linked_money(con,record_id):
                 raise HTTPException(409,'Fee invoices with payment history cannot be deleted. Void erroneous receipts instead.')
             if slug=='subjects' and subject_used(con,con.execute('SELECT name FROM subjects WHERE id=?',(record_id,)).fetchone()['name']):

@@ -23,7 +23,7 @@ class DemoCredentialTests(unittest.TestCase):
                 self.assertEqual(con.execute("SELECT COUNT(*) FROM sessions WHERE user_id=?",(uid,)).fetchone()[0],0)
     def test_production_rejects_short_password(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(db,'DB',Path(temp)/'test.db'), patch.dict(os.environ,{'SMS_DEMO_MODE':'0','SMS_ADMIN_PASSWORD':'tayob'},clear=True):
-            with self.assertRaisesRegex(RuntimeError,'at least 12'):
+            with self.assertRaisesRegex(RuntimeError,'at least 8'):
                 db.init_db()
     def test_production_never_seeds_demo_accounts(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(db,'DB',Path(temp)/'test.db'), patch.dict(os.environ,{'SMS_DEMO_MODE':'0','SMS_ADMIN_PASSWORD':'UniqueProductionPassword123!'},clear=True):

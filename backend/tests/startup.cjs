@@ -27,6 +27,8 @@ const ok=(health={status:'ok',demo:true,school:{name:'Abubaker Tayob Girls Islam
  assert.match(html,/<button[^>]+id="signInButton" disabled>/);
  assert.match(html,/<form id="loginForm"[^>]+method="post"/);
  assert.match(html,/connectionRetry/);
+ assert.match(html,/<select id="portalChoices" name="portal"/);
+ assert.doesNotMatch(html,/class="portal-option/);
  const a=fixture({blockedStorage:true});
  assert.equal(a.pending[0].url,'/api/health');
  assert.equal(a.node('login').classList.contains('hidden'),false);

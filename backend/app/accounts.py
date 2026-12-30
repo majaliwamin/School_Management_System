@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, StrictInt
 from .auth import current_user
 from .db import connect,password_hash
+from .security import validate_password
 from .permissions import ROLES, require
 from .modules.catalog import field, Module
 from dataclasses import asdict
@@ -32,7 +33,7 @@ class Account(BaseModel):
 def validate(data,creating=False):
     if not re.fullmatch(r'[a-zA-Z0-9_.-]{3,60}',data.username): raise HTTPException(422,'Invalid username')
     if data.role not in ROLES or data.status not in ('Active','Inactive'): raise HTTPException(422,'Invalid role or status')
-    if (creating or data.password) and (not data.password or len(data.password)<12): raise HTTPException(422,'Password must have at least 12 characters')
+    if creating or data.password: validate_password(data.password,data.username)
     if data.role=='teacher':
         if not data.class_ids or data.student_ids: raise HTTPException(422,'Teacher requires assigned classes only')
     elif data.role=='student':

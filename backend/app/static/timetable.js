@@ -63,10 +63,10 @@ function timetableDay(model,options={}){
 }
 async function timetablePage(){
   const version=++timetableRequest, user=currentUser, m=modules.find(x=>x.slug==='timetable');
-  const [next,classesRaw,staff,subjects]=await Promise.all([api('/records/timetable'),api('/records/classes'),api('/records/staff'),api('/records/subjects')]);
+  const [next,classesRaw,staff,subjects,defaults]=await Promise.all([api('/records/timetable'),api('/records/classes'),api('/records/staff'),api('/records/subjects'),api('/operations/defaults')]);
   if(active!=='timetable'||currentUser!==user||version!==timetableRequest)return;
   const classes=[...classesRaw].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
-  currentModule=m;records=next;cache={...cache,timetable:next,classes,staff,subjects};
+  currentModule=m;records=next;cache={...cache,timetable:next,classes,staff,subjects,lessonPeriods:defaults.periods};
   const initial=timetableModel(next,classes,staff);
   if(!timetablePreferences)timetablePreferences={form:classes.length===1?String(classes[0].id):'',teacher:'',query:'',view:'week',day:TIMETABLE_DAYS.includes(timetableToday())?timetableToday():'Monday'};
   const state=timetablePreferences;

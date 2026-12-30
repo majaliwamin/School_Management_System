@@ -20,22 +20,20 @@ function schoolDocumentBrand(profile=schoolProfile){
 const academicViews=[
   {slug:'class_register',label:'Class register',icon:'attendance',allowed:()=>modules.some(m=>m.slug==='attendance'&&m.can_write)},
   {slug:'report_cards',label:'Report cards',icon:'exams',allowed:()=>modules.some(m=>m.slug==='exams')},
-  {slug:'formal_exams',label:'Examinations & results',icon:'exams',allowed:()=>modules.some(m=>m.slug==='exams')}
+  {slug:'formal_exams',label:'Examinations & results',icon:'exams',allowed:()=>modules.some(m=>m.slug==='exams')},
+  {slug:'school_settings',label:'School settings',icon:'class',allowed:()=>['admin','headteacher'].includes(currentUser?.role)},
+  {slug:'audit_history',label:'Audit history',icon:'attendance',allowed:()=>currentUser?.role==='admin'},
+  {slug:'recovery',label:'Backups & recovery',icon:'dashboard',allowed:()=>currentUser?.role==='admin'}
 ];
 const navModules=()=>[...modules,...academicViews.filter(m=>m.allowed())];
 const roles={admin:'Administrator',headteacher:'Headteacher',teacher:'Teacher',bursar:'Bursar',student:'Student',parent:'Parent / guardian'};
 function selectPortal(role, fillUsername=true){
   if(!roles[role])return;
   const form=$('loginForm');form.elements.portal.value=role;
-  $('loginTitle').textContent=roles[role]+' portal';
-  for(const item of document.querySelectorAll('[data-portal]')){
-    const selected=item.dataset.portal===role;
-    item.classList.toggle('selected',selected);item.setAttribute('aria-pressed',String(selected));
-  }
   if(demoMode&&fillUsername)form.elements.username.value=role;
   $('loginError').textContent='';
 }
-$('portalChoices').onclick=e=>{const choice=e.target.closest('[data-portal]');if(choice)selectPortal(choice.dataset.portal)};
+$('portalChoices').onchange=e=>selectPortal(e.target.value);
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 $('togglePassword').onclick=()=>{const input=$('loginPassword'),show=input.type==='password';input.type=show?'text':'password';$('togglePassword').textContent=show?'Hide':'Show';$('togglePassword').setAttribute('aria-label',show?'Hide password':'Show password')};
 
@@ -64,9 +62,9 @@ function closeNav(){$('sidebar').classList.remove('open');$('overlay').classList
 $('menuToggle').onclick=()=>{$('sidebar').classList.add('open');$('overlay').classList.remove('hidden')};$('closeNav').onclick=closeNav;$('overlay').onclick=closeNav;
 $('logout').onclick=async()=>{try{await api('/auth/logout',{method:'POST'})}finally{signOutLocal()}};
 $('loginForm').onsubmit=async e=>{e.preventDefault();if(!connectionReady||connecting)return;$('loginError').textContent='';const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;try{const data=await api('/auth/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});token=data.token;writeSession(token);await boot(data.user)}catch(err){$('loginError').textContent=err.message}finally{btn.disabled=!connectionReady}};
-async function boot(user){currentUser=user;cache={};records=[];$('roleLabel').textContent=roles[user.role]||user.role;$('profileAvatar').textContent=$('topAvatar').textContent=user.username[0].toUpperCase();modules=await api('/modules');$('username').textContent=user.username;$('login').classList.add('hidden');$('shell').classList.remove('hidden');$('currentDate').textContent=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});const order=['students','classes','staff','terms','subjects','class_register','attendance','fees','exams','formal_exams','report_cards','timetable','accounts'];$('navigation').innerHTML=[{slug:'dashboard',label:'Overview',icon:'dashboard'},...order.map(s=>navModules().find(m=>m.slug===s)).filter(Boolean)].map(m=>'<button class="nav-item" data-nav="'+m.slug+'">'+icon(m.icon)+esc(m.label)+'</button>').join('');await go('dashboard')}
+async function boot(user){currentUser=user;cache={};records=[];$('roleLabel').textContent=roles[user.role]||user.role;$('profileAvatar').textContent=$('topAvatar').textContent=user.username[0].toUpperCase();modules=await api('/modules');$('username').textContent=user.username;$('login').classList.add('hidden');$('shell').classList.remove('hidden');$('currentDate').textContent=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});const order=['students','classes','staff','terms','subjects','class_register','attendance','fees','exams','formal_exams','report_cards','timetable','accounts','school_settings','audit_history','recovery'];$('navigation').innerHTML=[{slug:'dashboard',label:'Overview',icon:'dashboard'},...order.map(s=>navModules().find(m=>m.slug===s)).filter(Boolean)].map(m=>'<button class="nav-item" data-nav="'+m.slug+'">'+icon(m.icon)+esc(m.label)+'</button>').join('');await go('dashboard')}
 $('navigation').onclick=e=>{const btn=e.target.closest('[data-nav]');if(btn)go(btn.dataset.nav)};
-async function go(slug){if(slug!=='dashboard'&&!navModules().some(m=>m.slug===slug))return;active=slug;currentModule=null;closeNav();document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===slug));$('breadcrumb').textContent=slug==='dashboard'?'Overview':navModules().find(m=>m.slug===slug).label;$('content').innerHTML='<div class="empty">Loading…</div>';try{if(slug==='dashboard')await dashboard();else if(slug==='class_register')await academicPage('register');else if(slug==='report_cards')await academicPage('report');else if(slug==='formal_exams')await examinationPage();else if(slug==='fees')await financePage();else if(slug==='timetable')await timetablePage();else await loadModule(slug)}catch(err){if(active===slug&&currentUser)$('content').innerHTML='<div class="panel empty">'+esc(err.message)+'</div>'}}
+async function go(slug){if(slug!=='dashboard'&&!navModules().some(m=>m.slug===slug))return;active=slug;currentModule=null;closeNav();document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===slug));$('breadcrumb').textContent=slug==='dashboard'?'Overview':navModules().find(m=>m.slug===slug).label;$('content').innerHTML='<div class="empty">Loading…</div>';try{if(slug==='dashboard')await dashboard();else if(slug==='class_register')await academicPage('register');else if(slug==='report_cards')await academicPage('report');else if(slug==='formal_exams')await examinationPage();else if(slug==='fees')await financePage();else if(slug==='timetable')await timetablePage();else if(slug==='school_settings')await schoolSettingsPage();else if(slug==='audit_history')await auditHistoryPage();else if(slug==='recovery')await recoveryPage();else await loadModule(slug)}catch(err){if(active===slug&&currentUser)$('content').innerHTML='<div class="panel empty">'+esc(err.message)+'</div>'}}
 $('content').onclick=e=>{const goto=e.target.closest('[data-go]');if(goto)go(goto.dataset.go);const add=e.target.closest('[data-add]');if(add)openEditor();const edit=e.target.closest('[data-edit]');if(edit)openEditor(Number(edit.dataset.edit));const del=e.target.closest('[data-delete]');if(del)removeRecord(Number(del.dataset.delete));}
 function stat(label,value,sub,type){return '<div class="stat"><div class="stat-top">'+esc(label)+'<div class="stat-icon">'+icon(type)+'</div></div><div class="stat-value">'+esc(value)+'</div><div class="stat-sub">'+esc(sub)+'</div></div>'}
 async function dashboard(){
@@ -103,7 +101,14 @@ function renderRows(){let query=$('search').value.toLowerCase(), visible=current
 function closeEditor(){$('editor').close();$('recordForm').reset();$('formFields').replaceChildren()};$('closeEditor').onclick=closeEditor;$('cancelEditor').onclick=closeEditor;
 function openEditor(id=null,defaults={}){if(!currentModule?.can_write)return;editId=id;let r=records.find(x=>x.id===id)||defaults;const deleteLesson=$('deleteLesson');if(deleteLesson){deleteLesson.classList.toggle('hidden',active!=='timetable'||!id||!currentModule.can_delete);deleteLesson.onclick=()=>removeRecord(id);}$('dialogTitle').textContent=(id?'Edit ':'Add ')+currentModule.singular;$('formError').textContent='';$('formFields').innerHTML='';
 for(const f of currentModule.fields){const lab=document.createElement('label');lab.textContent=f.label+(f.required?' *':'');let input;if(f.kind==='select'||f.kind==='relation'||f.kind==='multirelation'||f.choices_from){input=document.createElement('select');if(f.kind==='multirelation'){input.multiple=true;input.size=5}else input.add(new Option('Select…',''));let options=f.choices_from?(cache[f.choices_from]||[]).filter(x=>x.status==='Active'||x.name===r[f.key]).map(x=>[x.name,x.name]):f.relation?(cache[f.relation]||[]).map(x=>[String(x.id),relationLabel(f.relation,x.id)]):f.options.map(x=>[x,x]);for(const [value,text] of options)input.add(new Option(text,value));}else{input=document.createElement('input');input.type=({integer:'number',number:'number',date:'date',time:'time',email:'email',password:'password'})[f.kind]||'text';if(f.kind==='number')input.step='0.01';if(f.kind==='integer')input.step='1';if(f.minimum!==null)input.min=f.minimum;if(f.maximum!==null)input.max=f.maximum;input.maxLength=250;}
-input.name=f.key;input.required=f.required||(f.kind==='password'&&!id);if(f.kind==='password'){input.minLength=12;input.autocomplete='new-password'}if(f.kind==='multirelation'){for(const option of input.options)option.selected=(r[f.key]||[]).includes(Number(option.value));}else input.value=r[f.key]??f.default??(f.kind==='date'?localDate():'');lab.append(input);$('formFields').append(lab);}
+input.name=f.key;input.required=f.required||(f.kind==='password'&&!id);if(f.kind==='password'){input.minLength=8;input.autocomplete='new-password'}if(f.kind==='multirelation'){for(const option of input.options)option.selected=(r[f.key]||[]).includes(Number(option.value));}else input.value=r[f.key]??f.default??(f.kind==='date'?localDate():'');lab.append(input);$('formFields').append(lab);}
+if(active==='timetable'&&Array.isArray(cache.lessonPeriods)&&cache.lessonPeriods.length){
+ const label=document.createElement('label');label.textContent='Lesson period (optional)';
+ const picker=document.createElement('select');picker.add(new Option('Custom time',''));
+ for(const p of cache.lessonPeriods)picker.add(new Option(p.name+' · '+p.start_time+'–'+p.end_time,String(p.id)));
+ picker.onchange=()=>{const p=cache.lessonPeriods.find(x=>String(x.id)===picker.value);if(p){$('recordForm').elements.start_time.value=p.start_time;$('recordForm').elements.end_time.value=p.end_time}};
+ label.append(picker);$('formFields').prepend(label);
+}
 if(active==='accounts'){const form=$('recordForm'),role=form.elements.role;
  const sync=()=>{for(const [name,allowed] of [['class_ids',role.value==='teacher'],['student_ids',['student','parent'].includes(role.value)]]){const select=form.elements[name];select.disabled=!allowed;select.parentElement.classList.toggle('hidden',!allowed);if(!allowed)for(const o of select.options)o.selected=false;}};
  role.addEventListener('change',sync);sync();}
@@ -145,7 +150,7 @@ connectSchool();
 const attendanceStatuses=['Present','Absent','Late','Excused'];
 async function academicPage(kind){
  const register=kind==='register', slug=register?'class_register':'report_cards';
- const [people,terms]=await Promise.all([api('/records/'+(register?'classes':'students')),register?Promise.resolve([]):api('/records/terms')]);
+ const [people,terms,defaults]=await Promise.all([api('/records/'+(register?'classes':'students')),register?Promise.resolve([]):api('/records/terms'),register?Promise.resolve({}):api('/operations/defaults')]);
  if(active!==slug||!currentUser)return;
  const options=(items,name)=>items.map(r=>'<option value="'+Number(r.id)+'">'+esc(name(r))+'</option>').join('');
  $('content').innerHTML='<div class="page-heading"><div><h1>'+(register?'Class attendance register':'Learner report cards')+'</h1><p>'+(register?'Mark an entire class for a selected day. Unmarked learners stay unmarked.':'View a learner’s recorded marks and attendance for an academic term.')+'</p></div></div>'+
@@ -154,7 +159,7 @@ async function academicPage(kind){
  '<button class="primary" type="submit">'+(register?'Load register':'View report')+'</button></form><p id="academicError" class="error" role="alert"></p></section><div id="academicResult"></div>';
  const filters=$('academicFilters'),result=$('academicResult');
  if(people.length===1)filters.elements.person.value=people[0].id;
- if(!register){const today=localDate(),term=terms.find(t=>t.start_date<=today&&today<=t.end_date);if(term||terms.length===1)filters.elements.term.value=(term||terms[0]).id;}
+ if(!register){const today=localDate(),term=terms.find(t=>t.id===defaults.active_term?.id)||terms.find(t=>t.start_date<=today&&today<=t.end_date);if(term||terms.length===1)filters.elements.term.value=(term||terms[0]).id;}
  filters.onchange=()=>{result.replaceChildren();$('academicError').textContent='';};
  filters.onsubmit=async e=>{
    e.preventDefault();

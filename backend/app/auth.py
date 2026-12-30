@@ -1,10 +1,12 @@
 import hashlib, hmac, secrets, time
 from typing import Annotated, Literal
-from fastapi import APIRouter, Depends, HTTPException, Header
+from fastapi import APIRouter, Depends, HTTPException, Header, Request
 from pydantic import BaseModel, Field
 from .db import connect, password_hash
+from .security import validate_password, login_keys, throttle_check, throttle_fail, throttle_clear
 
 router=APIRouter(prefix='/api/auth',tags=['Authentication'])
+DUMMY_HASH=password_hash('placeholder','00'*16)
 class Credentials(BaseModel):
     username: str=Field(max_length=100)
     password: str=Field(max_length=300)
@@ -21,16 +23,31 @@ def current_user(authorization: Annotated[str | None,Header()]=None):
     return dict(user)
 
 @router.post('/login')
-def login(data: Credentials):
+def login(data: Credentials,request: Request):
+    keys=login_keys(data.username,request.client.host if request.client else 'unknown')
+    error=None
     with connect() as con:
-        user=con.execute('SELECT * FROM users WHERE username=?',(data.username,)).fetchone()
-        expected=user['password_hash'] if user else password_hash('placeholder', '00'*16)
-        actual=password_hash(data.password,expected.split(':')[0])
-        if not user or not hmac.compare_digest(actual,expected) or not user['active']: raise HTTPException(401,'Incorrect username or password')
-        if data.portal is not None and data.portal!=user['role']: raise HTTPException(403,'This account belongs to a different portal. Select the correct portal.')
-        token=secrets.token_hex(32)
-        con.execute('DELETE FROM sessions WHERE expires<=?',(int(time.time()),))
-        con.execute('INSERT INTO sessions VALUES(?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),user['id'],int(time.time())+28800))
+        con.execute('BEGIN IMMEDIATE')
+        retry=throttle_check(con,keys)
+        if retry:
+            error=HTTPException(429,'Too many sign-in attempts. Try again in a few minutes.',headers={'Retry-After':str(retry)})
+        else:
+            user=con.execute('SELECT * FROM users WHERE username=?',(data.username,)).fetchone()
+            expected=user['password_hash'] if user else DUMMY_HASH
+            actual=password_hash(data.password,expected.split(':')[0])
+            if not user or not hmac.compare_digest(actual,expected) or not user['active']:
+                throttle_fail(con,keys)
+                error=HTTPException(401,'Incorrect username or password')
+            elif data.portal is not None and data.portal!=user['role']:
+                error=HTTPException(403,'This account belongs to a different portal. Select the correct portal.')
+            else:
+                throttle_clear(con,keys)
+                token=secrets.token_hex(32)
+                con.execute('DELETE FROM sessions WHERE expires<=?',(int(time.time()),))
+                con.execute('INSERT INTO sessions VALUES(?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),user['id'],int(time.time())+28800))
+                con.execute('INSERT INTO audit_log(actor,action,module,record_id) VALUES(?,?,?,?)',(user['username'],'login','accounts',user['id']))
+    # Raise after commit so failed attempts persist.
+    if error: raise error
     return {'token':token,'user':{'username':user['username'],'role':user['role']}}
 
 @router.get('/me')
@@ -43,10 +60,11 @@ def logout(authorization: Annotated[str,Header()],user=Depends(current_user)):
 
 class PasswordChange(BaseModel):
     current_password: str=Field(max_length=300)
-    new_password: str=Field(min_length=12,max_length=300)
+    new_password: str=Field(max_length=300)
 
 @router.post('/password')
 def change_password(data: PasswordChange,user=Depends(current_user)):
+    validate_password(data.new_password,user['username'])
     with connect() as con:
         con.execute('BEGIN IMMEDIATE')
         row=con.execute('SELECT password_hash FROM users WHERE id=? AND active=1',(user['id'],)).fetchone()
