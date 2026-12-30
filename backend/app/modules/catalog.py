@@ -36,7 +36,7 @@ MODULES = (
  Module('attendance','Attendance','attendance record','attendance',(
   field('student_id','Student','relation',relation='students'),field('date','Date','date'),
   field('status','Status','select',options=['Present','Absent','Late','Excused']),field('note','Note',required=False),),('student_id','date')),
- Module('fees','Fees & payments','fee record','fees',(
+ Module('fees','School finance','fee record','fees',(
   field('student_id','Student','relation',relation='students'),field('term','Term'),
   field('amount_due','Amount due (MWK)','number',minimum=0),field('amount_paid','Amount paid (MWK)','number',minimum=0),
   field('due_date','Due date','date'),),('student_id','term')),

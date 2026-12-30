@@ -4,6 +4,7 @@ from pathlib import Path
 from .modules.catalog import MODULES
 from .school import SCHOOL_FORMS, DEMO_LEARNERS, DEMO_STAFF
 from .modules.exam_store import init_examinations
+from .modules.finance_store import init_finance
 
 DEMO_PASSWORD='tayob'
 DEMO_ROLES=('admin','headteacher','teacher','bursar','student','parent')
@@ -74,6 +75,7 @@ def init_db():
             migrate_demo_school(con)
             con.execute("INSERT INTO app_meta VALUES('tayob_demo_brand_v1','yes')")
         init_examinations(con, demo)
+        init_finance(con)
 
 
 
