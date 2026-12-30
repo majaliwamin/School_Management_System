@@ -21,7 +21,7 @@ const assert=require('node:assert/strict');
   await logo('.school-logo-login');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Mobile login overflow');
   if(process.env.SMS_SCREENSHOT_DIR) await page.screenshot({path:process.env.SMS_SCREENSHOT_DIR+'/school-logo-mobile.png',fullPage:true});
-  await page.getByLabel('Username').fill('admin');
+  await page.getByLabel('Portal',{exact:true}).selectOption('admin');
   await page.getByLabel('Password',{exact:true}).fill('tayob');
   await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByRole('heading',{name:'School overview'}).waitFor();

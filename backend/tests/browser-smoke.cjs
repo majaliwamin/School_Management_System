@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
  const page=await browser.newPage({viewport:{width:1440,height:900}}), errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8000');
- await page.getByLabel('Username').fill('admin');await page.getByLabel('Password').fill('tayob');await page.getByRole('button',{name:'Sign in'}).click();
+ await page.getByLabel('Portal',{exact:true}).selectOption('admin');await page.getByLabel('Password').fill('tayob');await page.getByRole('button',{name:'Sign in'}).click();
  await page.getByRole('heading',{name:'School overview'}).waitFor();
  await page.screenshot({path:'/tmp/sms-desktop.png',fullPage:true});
  await page.getByRole('button',{name:'Students',exact:true}).click();

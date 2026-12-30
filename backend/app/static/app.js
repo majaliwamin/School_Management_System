@@ -28,9 +28,13 @@ const academicViews=[
 const navModules=()=>[...modules,...academicViews.filter(m=>m.allowed())];
 const roles={admin:'Administrator',headteacher:'Headteacher',teacher:'Teacher',bursar:'Bursar',student:'Student',parent:'Parent / guardian'};
 function selectPortal(role, fillUsername=true){
-  if(!roles[role])return;
+  const individual=demoMode&&role==='individual';
+  if(!roles[role]&&!individual)return;
   const form=$('loginForm');form.elements.portal.value=role;
-  if(demoMode&&fillUsername)form.elements.username.value=role;
+  const namedAccount=!demoMode||individual;
+  $('usernameRow').classList.toggle('hidden',!namedAccount);
+  form.elements.username.required=namedAccount;
+  if(demoMode&&fillUsername)form.elements.username.value=individual?'':role;
   $('loginError').textContent='';
 }
 $('portalChoices').onchange=e=>selectPortal(e.target.value);
@@ -61,7 +65,7 @@ function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidd
 function closeNav(){$('sidebar').classList.remove('open');$('overlay').classList.add('hidden')}
 $('menuToggle').onclick=()=>{$('sidebar').classList.add('open');$('overlay').classList.remove('hidden')};$('closeNav').onclick=closeNav;$('overlay').onclick=closeNav;
 $('logout').onclick=async()=>{try{await api('/auth/logout',{method:'POST'})}finally{signOutLocal()}};
-$('loginForm').onsubmit=async e=>{e.preventDefault();if(!connectionReady||connecting)return;$('loginError').textContent='';const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;try{const data=await api('/auth/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});token=data.token;writeSession(token);await boot(data.user)}catch(err){$('loginError').textContent=err.message}finally{btn.disabled=!connectionReady}};
+$('loginForm').onsubmit=async e=>{e.preventDefault();if(!connectionReady||connecting)return;$('loginError').textContent='';const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;try{const credentials=Object.fromEntries(new FormData(e.target));if(demoMode&&roles[credentials.portal])credentials.username=credentials.portal;if(demoMode&&credentials.portal==='individual')delete credentials.portal;const data=await api('/auth/login',{method:'POST',body:JSON.stringify(credentials)});token=data.token;writeSession(token);await boot(data.user)}catch(err){$('loginError').textContent=err.message}finally{btn.disabled=!connectionReady}};
 async function boot(user){currentUser=user;cache={};records=[];$('roleLabel').textContent=roles[user.role]||user.role;$('profileAvatar').textContent=$('topAvatar').textContent=user.username[0].toUpperCase();modules=await api('/modules');$('username').textContent=user.username;$('login').classList.add('hidden');$('shell').classList.remove('hidden');$('currentDate').textContent=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});const order=['students','classes','staff','terms','subjects','class_register','attendance','fees','exams','formal_exams','report_cards','timetable','accounts','school_settings','audit_history','recovery'];$('navigation').innerHTML=[{slug:'dashboard',label:'Overview',icon:'dashboard'},...order.map(s=>navModules().find(m=>m.slug===s)).filter(Boolean)].map(m=>'<button class="nav-item" data-nav="'+m.slug+'">'+icon(m.icon)+esc(m.label)+'</button>').join('');await go('dashboard')}
 $('navigation').onclick=e=>{const btn=e.target.closest('[data-nav]');if(btn)go(btn.dataset.nav)};
 async function go(slug){if(slug!=='dashboard'&&!navModules().some(m=>m.slug===slug))return;active=slug;currentModule=null;closeNav();document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===slug));$('breadcrumb').textContent=slug==='dashboard'?'Overview':navModules().find(m=>m.slug===slug).label;$('content').innerHTML='<div class="empty">Loading…</div>';try{if(slug==='dashboard')await dashboard();else if(slug==='class_register')await academicPage('register');else if(slug==='report_cards')await academicPage('report');else if(slug==='formal_exams')await examinationPage();else if(slug==='fees')await financePage();else if(slug==='timetable')await timetablePage();else if(slug==='school_settings')await schoolSettingsPage();else if(slug==='audit_history')await auditHistoryPage();else if(slug==='recovery')await recoveryPage();else await loadModule(slug)}catch(err){if(active===slug&&currentUser)$('content').innerHTML='<div class="panel empty">'+esc(err.message)+'</div>'}}
@@ -130,13 +134,13 @@ async function connectSchool(){
     if(health?.status!=='ok')throw new Error('Server not ready');
     clearTimeout(slow);
     demoMode=health.demo===true;applySchoolProfile(health.school);
-    $('demoInfo').classList.toggle('hidden',!demoMode);$('demoBanner').classList.toggle('hidden',!demoMode);
+    $('demoBanner').classList.toggle('hidden',!demoMode);
+    $('individualOption').hidden=!demoMode;$('individualOption').disabled=!demoMode;
+    selectPortal($('loginForm').elements.portal.value);
     connectionReady=true;
     if(token){
       message.textContent='Restoring your session…';
       try{await boot(await api('/auth/me'));}catch{signOutLocal();}
-    }else if(demoMode&&!$('loginForm').elements.username.value){
-      $('loginForm').elements.username.value=$('loginForm').elements.portal.value;
     }
     panel.classList.add('hidden');btn.disabled=false;
   }catch{

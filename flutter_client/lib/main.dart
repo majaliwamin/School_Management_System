@@ -32,11 +32,11 @@ class _LoginPageState extends State<LoginPage>{
   final user=TextEditingController(),pass=TextEditingController(); String error='';bool busy=false;bool demo=false;String portal='admin';
   static const portals={'student':'Student','teacher':'Teacher','admin':'Administrator','headteacher':'Headteacher','bursar':'Bursar','parent':'Parent / guardian'};
   @override void initState(){super.initState();_loadDemo();}
-  Future<void> _loadDemo() async {try{final h=await api.request('/health');if(mounted&&h['demo']==true)setState((){demo=true;user.text=portal;});}catch(_){}}
+  Future<void> _loadDemo() async {try{final h=await api.request('/health');if(mounted){api.demoMode=h['demo']==true;setState((){demo=api.demoMode;if(demo)user.text=portal;});}}catch(_){}}
   @override void dispose(){user.dispose();pass.dispose();super.dispose();}
   Future<void> login() async{
     setState((){busy=true;error='';});
-    try{await api.login(user.text,pass.text,portal:portal);if(mounted)widget.onLogin();}
+    try{await api.login(demo&&portal!='individual'?portal:user.text,pass.text,portal:portal=='individual'?null:portal);if(mounted)widget.onLogin();}
     catch(e){if(mounted)setState(()=>error=e.toString());}
     finally{if(mounted)setState(()=>busy=false);}
   }
@@ -45,12 +45,12 @@ class _LoginPageState extends State<LoginPage>{
     const SizedBox(height:12),
     Text(schoolName,style:Theme.of(context).textTheme.headlineSmall,textAlign:TextAlign.center),
     const SizedBox(height:6),const Text(schoolLocation,textAlign:TextAlign.center),const SizedBox(height:8),const Text('School Management System',textAlign:TextAlign.center),
-    const SizedBox(height:18),Text('Choose your portal',style:Theme.of(context).textTheme.titleSmall),
-    const SizedBox(height:8),Wrap(spacing:6,runSpacing:6,children:portals.entries.map((e)=>ChoiceChip(label:Text(e.value),selected:portal==e.key,onSelected:busy?null:(selected){if(selected)setState((){portal=e.key;if(demo)user.text=portal;error='';});})).toList()),
-    const SizedBox(height:18),TextField(controller:user,decoration:const InputDecoration(labelText:'Username',border:OutlineInputBorder())),const SizedBox(height:14),
+    const SizedBox(height:18),Text('Portal',style:Theme.of(context).textTheme.titleSmall),
+    const SizedBox(height:8),DropdownButtonFormField<String>(value:portal,isExpanded:true,decoration:const InputDecoration(border:OutlineInputBorder()),items:[...portals.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))),if(demo)const DropdownMenuItem(value:'individual',child:Text('Individual account'))],onChanged:busy?null:(value){if(value!=null)setState((){portal=value;if(demo)user.text=portal=='individual'?'':portal;error='';});}),
+    const SizedBox(height:18),if(!demo||portal=='individual')... [TextField(controller:user,decoration:const InputDecoration(labelText:'Username',border:OutlineInputBorder())),const SizedBox(height:14)],
     TextField(controller:pass,obscureText:true,decoration:const InputDecoration(labelText:'Password',border:OutlineInputBorder()),onSubmitted:(_)=>busy?null:login()),
     if(error.isNotEmpty)Padding(padding:const EdgeInsets.only(top:10),child:Text(error,style:const TextStyle(color:Colors.red))),
-    const SizedBox(height:20),FilledButton(onPressed:busy?null:login,child:Text(busy?'Signing in…':'Sign in')),if(demo)const Padding(padding:EdgeInsets.only(top:12),child:Text('Demo password: tayob. Fictional records only.'))
+    const SizedBox(height:20),FilledButton(onPressed:busy?null:login,child:Text(busy?'Signing in…':'Sign in'))
   ])))))));
 }
 class SchoolHome extends StatefulWidget{
@@ -78,7 +78,7 @@ class _SchoolHomeState extends State<SchoolHome>{
       final wide=size.maxWidth>=840;
       final nav=ListView(children:[Padding(padding:const EdgeInsets.fromLTRB(18,24,18,20),child:Row(crossAxisAlignment:CrossAxisAlignment.center,children:[Image.asset(schoolLogoAsset,width:52,height:52,fit:BoxFit.contain,semanticLabel:'School crest'),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(schoolName,style:TextStyle(fontSize:15,fontWeight:FontWeight.bold)),SizedBox(height:6),Text(schoolLocation,style:TextStyle(fontSize:12))]))])),for(var i=0;i<options.length;i++)ListTile(leading:Icon(moduleIcon(options[i]['slug'].toString())),title:Text(options[i]['label'].toString()),selected:selected==i,onTap:(){choose(i);if(!wide)Navigator.pop(context);}),const Divider(),ListTile(title:Text('Signed in as ${api.user?['role']??''}'),dense:true),ListTile(leading:const Icon(Icons.lock_outline),title:const Text('Change password'),onTap:changePassword),ListTile(leading:const Icon(Icons.logout),title:const Text('Sign out'),onTap:logout)]);
       final body=loading?const Center(child:CircularProgressIndicator()):error.isNotEmpty?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error),TextButton(onPressed:loadModules,child:const Text('Retry'))])):selected==0?const OverviewPage():options[selected]['slug']=='fees'?FinancePage(key:const ValueKey('fees'),api:api):options[selected]['slug']=='formal_exams'?ExaminationsPage(key:const ValueKey('formal_exams'),api:api):['class_register','report_cards'].contains(options[selected]['slug'])?AcademicPage(key:ValueKey(options[selected]['slug']),api:api,register:options[selected]['slug']=='class_register'):ModulePage(key:ValueKey(options[selected]['slug']),module:modules[selected-1]);
-      return Scaffold(appBar:AppBar(title:Text(label),actions:[if(wide)IconButton(onPressed:logout,tooltip:'Sign out',icon:const Icon(Icons.logout))]),drawer:wide?null:Drawer(child:nav),body:Row(children:[if(wide)SizedBox(width:240,child:Material(color:Colors.white,child:nav)),if(wide)const VerticalDivider(width:1),Expanded(child:body)]));
+      return Scaffold(appBar:AppBar(title:Text(label),actions:[if(wide)IconButton(onPressed:logout,tooltip:'Sign out',icon:const Icon(Icons.logout))]),drawer:wide?null:Drawer(child:nav),body:Row(children:[if(wide)SizedBox(width:240,child:Material(color:Colors.white,child:nav)),if(wide)const VerticalDivider(width:1),Expanded(child:Column(children:[if(api.demoMode)Container(width:double.infinity,color:const Color(0xfffff2da),padding:const EdgeInsets.symmetric(horizontal:16,vertical:8),child:const Text('Demo mode · Fictional records only. Data may reset.',style:TextStyle(color:Color(0xff79551c)))),Expanded(child:body)]))]));
     });
   }
 }

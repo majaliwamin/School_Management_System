@@ -5,6 +5,7 @@ class SchoolApi {
   // Android emulator: --dart-define=SMS_API_URL=http://10.0.2.2:8000/api
   // Physical phone: use the server's HTTPS URL.
   final String base = const String.fromEnvironment('SMS_API_URL', defaultValue: 'http://127.0.0.1:8000/api');
+  bool demoMode=false;
   String? token;
   Map<String,dynamic>? user;
   void Function()? onUnauthorized;

@@ -9,12 +9,12 @@ function fixture({blockedStorage=false,initialToken=null}={}){
  const nodes=new Map(),pending=[];
  function node(id){
   if(nodes.has(id))return nodes.get(id);
-  const classes=new Set(id==='shell'||id==='demoInfo'||id==='demoBanner'?['hidden']:[]);
+  const classes=new Set(id==='shell'||id==='demoBanner'||id==='usernameRow'?['hidden']:[]);
   const el={id,textContent:'',value:'',disabled:id==='signInButton',elements:{portal:{value:'admin'},username:{value:''}},classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),contains:x=>classes.has(x),toggle:(x,on)=>on?classes.add(x):classes.delete(x)},replaceChildren(){},reset(){this.elements.portal.value='admin';this.elements.username.value=''},setAttribute(){},close(){},querySelector(){return node('signInButton')}};
   nodes.set(id,el);return el;
  }
  let stored=initialToken;
- const ctx={document:{getElementById:node,querySelectorAll:()=>[],title:''},fetch:(url)=>new Promise((resolve,reject)=>pending.push({url,resolve,reject})),AbortController,setTimeout,clearTimeout,console,TypeError};
+ const ctx={document:{getElementById:node,querySelectorAll:()=>[],title:''},FormData:class {constructor(form){this.form=form} *[Symbol.iterator](){yield ['portal',this.form.elements.portal.value];yield ['username',this.form.elements.username.value];yield ['password','tayob'];}},fetch:(url,opts)=>new Promise((resolve,reject)=>pending.push({url,opts,resolve,reject})),AbortController,setTimeout,clearTimeout,console,TypeError};
  Object.defineProperty(ctx,'sessionStorage',{get(){if(blockedStorage)throw new Error('Storage disabled');return {getItem:()=>stored,setItem:(_,value)=>stored=value,removeItem:()=>stored=null}}});
  vm.createContext(ctx);
  vm.runInContext(source,ctx);
@@ -29,6 +29,10 @@ const ok=(health={status:'ok',demo:true,school:{name:'Abubaker Tayob Girls Islam
  assert.match(html,/connectionRetry/);
  assert.match(html,/<select id="portalChoices" name="portal"/);
  assert.doesNotMatch(html,/class="portal-option/);
+ // The sign-in button must be the last element of the form, in demo and production.
+ assert.match(html,/<button[^>]+id="signInButton"[^>]*>(?:(?!<\/button>)[\s\S])*<\/button>\s*<\/form>/);
+ assert.doesNotMatch(html,/id="demoInfo"|Demo password:/);
+ assert.doesNotMatch(source,/demoInfo/);
  const a=fixture({blockedStorage:true});
  assert.equal(a.pending[0].url,'/api/health');
  assert.equal(a.node('login').classList.contains('hidden'),false);
@@ -36,7 +40,30 @@ const ok=(health={status:'ok',demo:true,school:{name:'Abubaker Tayob Girls Islam
  a.pending.shift().resolve(ok());await flush();
  assert.equal(a.node('signInButton').disabled,false);
  assert.equal(a.node('connectionPanel').classList.contains('hidden'),true);
+ assert.equal(a.node('demoBanner').classList.contains('hidden'),false);
  assert.equal(a.node('loginForm').elements.username.value,'admin');
+ assert.equal(a.node('usernameRow').classList.contains('hidden'),true);
+ a.node('portalChoices').onchange({target:{value:'teacher'}});
+ assert.equal(a.node('loginForm').elements.username.value,'teacher');
+ assert.equal(a.node('usernameRow').classList.contains('hidden'),true);
+ a.node('portalChoices').onchange({target:{value:'individual'}});
+ assert.equal(a.node('usernameRow').classList.contains('hidden'),false);
+ assert.equal(a.node('loginForm').elements.username.value,'');
+ a.node('portalChoices').onchange({target:{value:'admin'}});
+ assert.equal(a.node('usernameRow').classList.contains('hidden'),true);
+ const form=a.node('loginForm');form.elements.username.value='incorrect-stale-value';
+ const submit=form.onsubmit({preventDefault(){},target:form});
+ let req=a.pending.shift();assert.equal(req.url,'/api/auth/login');
+ assert.deepEqual(JSON.parse(req.opts.body),{portal:'admin',username:'admin',password:'tayob'});
+ req.resolve({status:401,ok:false,json:async()=>({detail:'Test response'})});await submit;
+ a.node('portalChoices').onchange({target:{value:'individual'}});form.elements.username.value='named.user';
+ const individualSubmit=form.onsubmit({preventDefault(){},target:form});
+ req=a.pending.shift();assert.deepEqual(JSON.parse(req.opts.body),{username:'named.user',password:'tayob'});
+ req.resolve({status:401,ok:false,json:async()=>({detail:'Test response'})});await individualSubmit;
+ const prod=fixture();prod.pending.shift().resolve(ok({status:'ok',demo:false}));await flush();
+ assert.equal(prod.node('usernameRow').classList.contains('hidden'),false);
+ assert.equal(prod.node('loginForm').elements.username.required,true);
+ assert.equal(prod.node('individualOption').disabled,true);
  const b=fixture();
  b.pending.shift().reject(new TypeError('Failed to fetch'));await flush();
  assert.equal(b.node('connectionPanel').classList.contains('connection-failed'),true);
