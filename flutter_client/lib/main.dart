@@ -3,6 +3,7 @@ import 'api.dart';
 import 'academic.dart';
 import 'examinations.dart';
 import 'finance.dart';
+import 'timetable.dart';
 
 void main() => runApp(const SchoolApp());
 final api=SchoolApi();
@@ -123,6 +124,7 @@ class _ModulePageState extends State<ModulePage>{
   if(yes!=true)return;try{await api.request('/records/$slug/${row['id']}',method:'DELETE');await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
  }
  @override Widget build(BuildContext context){
+  if(slug=='timetable')return TimetableView(rows:rows,classes:relations['classes']??[],staff:relations['staff']??[],canWrite:canWrite,canDelete:canDelete,loading:loading,error:error,onAdd:()=>edit(),onEdit:(r)=>edit(r),onDelete:(r)=>remove(r),onReload:()=>load());
   final filtered=rows.where((r)=>fields.any((f)=>display(f,r[f['key']]).toLowerCase().contains(query.toLowerCase()))).toList();
   return Padding(padding:const EdgeInsets.all(16),child:Column(children:[
    Row(children:[Expanded(child:TextField(onChanged:(v)=>setState(()=>query=v),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search records',border:OutlineInputBorder()))),if(canWrite)const SizedBox(width:10),if(canWrite)FilledButton.icon(onPressed:loading?null:()=>edit(),icon:const Icon(Icons.add),label:const Text('Add'))]),
