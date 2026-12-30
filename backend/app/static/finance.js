@@ -114,7 +114,7 @@ async function financePage() {
     body.querySelectorAll('[data-fin-id]').forEach(b=>b.onclick=()=>showReceipt(Number(b.dataset.finId),detail));
   }
   function printable(box,title,content){
-    box.innerHTML='<section class="panel finance-print-panel"><div class="finance-actions no-fin-print"><button class="row-btn" data-fin-close>Close</button><button class="secondary" data-fin-print>Print / save PDF</button></div><article class="finance-printable"><header><div class="report-school-name">'+esc(schoolProfile.name)+'</div><p class="subtle">'+esc(schoolProfile.location)+'</p><h2>'+esc(title)+'</h2>'+(demoMode?'<p class="finance-demo-text">DEMO · Fictional transaction — not an official school document</p>':'')+'</header>'+content+'</article></section>';
+    box.innerHTML='<section class="panel finance-print-panel"><div class="finance-actions no-fin-print"><button class="row-btn" data-fin-close>Close</button><button class="secondary" data-fin-print>Print / save PDF</button></div><article class="finance-printable"><header>'+schoolDocumentBrand()+'<h2>'+esc(title)+'</h2>'+(demoMode?'<p class="finance-demo-text">DEMO · Fictional transaction — not an official school document</p>':'')+'</header>'+content+'</article></section>';
     box.querySelector('[data-fin-close]').onclick=()=>box.replaceChildren();
     box.querySelector('[data-fin-print]').onclick=()=>{const target=box.querySelector('.finance-printable');const print=document.createElement('div');print.id='financePrintTarget';print.append(target.cloneNode(true));document.body.append(print);document.body.classList.add('finance-print');try{window.print()}finally{document.body.classList.remove('finance-print');print.remove()}};
     box.scrollIntoView({behavior:'smooth',block:'start'});

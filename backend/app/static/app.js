@@ -10,8 +10,13 @@ const readSession=()=>{try{return sessionStorage.getItem('sms_token')}catch{retu
 const writeSession=value=>{try{if(value)sessionStorage.setItem('sms_token',value);else sessionStorage.removeItem('sms_token')}catch{}};
 let connectionReady=false,connecting=false;
 let token=readSession(), modules=[], active='dashboard', cache={}, records=[], editId=null, currentModule=null, currentUser=null, demoMode=false;
-let schoolProfile={name:'Abubaker Tayob Girls Islamic Education Center',location:'Salima, Malawi',logo_url:null};
+const SCHOOL_LOGO_URL='/assets/school-logo.png?v=0.5.2';
+let schoolProfile={name:'Abubaker Tayob Girls Islamic Education Center',location:'Salima, Malawi',logo_url:SCHOOL_LOGO_URL};
 function applySchoolProfile(profile){if(!profile?.name)return;schoolProfile=profile;document.title=profile.name+' | School Management System';for(const el of document.querySelectorAll('[data-school-name]'))el.textContent=profile.name;for(const el of document.querySelectorAll('[data-school-location]'))el.textContent=profile.location;}
+// Reuse the same cached, owner-supplied crest on every printable school document.
+function schoolDocumentBrand(profile=schoolProfile){
+  return '<div class="school-document-brand"><img class="school-logo school-logo-document" src="'+esc(profile?.logo_url||SCHOOL_LOGO_URL)+'" alt="School crest" width="76" height="76"><div><div class="report-school-name">'+esc(profile?.name||schoolProfile.name)+'</div><p class="subtle">'+esc(profile?.location||schoolProfile.location)+'</p></div></div>';
+}
 const academicViews=[
   {slug:'class_register',label:'Class register',icon:'attendance',allowed:()=>modules.some(m=>m.slug==='attendance'&&m.can_write)},
   {slug:'report_cards',label:'Report cards',icon:'exams',allowed:()=>modules.some(m=>m.slug==='exams')},
@@ -190,7 +195,7 @@ function renderRegister(data,result){
 function renderReport(d,result){
  const s=d.student,t=d.term,a=d.attendance,pct=n=>n===null?'Not recorded':n+'%';
  result.innerHTML='<div class="report-actions"><button class="primary" id="printReport">Print / Save PDF</button></div><article class="panel report-card" id="printableReport">'+
- '<header class="report-header"><div><p class="report-school-name">'+esc((d.school||schoolProfile).name)+'</p><p class="subtle">'+esc((d.school||schoolProfile).location)+'</p><h2>Academic term report</h2><p>'+esc(t.academic_year+' · '+t.name)+'</p><p class="subtle">'+esc(t.start_date)+' to '+esc(t.end_date)+'</p></div><div class="report-summary"><span class="subtle">Overall recorded marks</span><strong>'+esc(pct(d.overall_percentage))+'</strong></div></header>'+
+ '<header class="report-header"><div>'+schoolDocumentBrand(d.school||schoolProfile)+'<h2>Academic term report</h2><p>'+esc(t.academic_year+' · '+t.name)+'</p><p class="subtle">'+esc(t.start_date)+' to '+esc(t.end_date)+'</p></div><div class="report-summary"><span class="subtle">Overall recorded marks</span><strong>'+esc(pct(d.overall_percentage))+'</strong></div></header>'+
  '<div class="report-identity"><div><span class="subtle">Learner</span><b>'+esc(s.first_name+' '+s.last_name)+'</b></div><div><span class="subtle">Admission no.</span><b>'+esc(s.admission_no)+'</b></div><div><span class="subtle">Current form</span><b>'+esc(s.class_name)+'</b></div></div>'+
  '<h3>Subject achievement</h3><div class="table-scroll"><table class="records"><thead><tr><th>Subject</th><th>Assessments</th><th>Marks obtained</th><th>Maximum marks</th><th>Percentage</th></tr></thead><tbody>'+
  (d.subjects.length?d.subjects.map(s=>'<tr><td>'+esc(s.subject)+'</td><td>'+s.assessments+'</td><td>'+esc(s.score)+'</td><td>'+esc(s.max_score)+'</td><td><b>'+esc(pct(s.percentage))+'</b></td></tr>').join(''):'<tr><td colspan="5" class="empty">No assessments recorded for this term.</td></tr>')+

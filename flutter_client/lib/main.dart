@@ -10,6 +10,7 @@ final api=SchoolApi();
 const accent=Color(0xff227f76);
 const schoolName='Abubaker Tayob Girls Islamic Education Center';
 const schoolLocation='Salima, Malawi';
+const schoolLogoAsset='assets/school-logo.png';
 class SchoolApp extends StatefulWidget {
   const SchoolApp({super.key});
   @override State<SchoolApp> createState()=>_SchoolAppState();
@@ -40,6 +41,8 @@ class _LoginPageState extends State<LoginPage>{
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override Widget build(BuildContext context)=>Scaffold(body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),child:Card(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    Center(child:Image.asset(schoolLogoAsset,width:110,height:110,fit:BoxFit.contain,semanticLabel:'School crest')),
+    const SizedBox(height:12),
     Text(schoolName,style:Theme.of(context).textTheme.headlineSmall,textAlign:TextAlign.center),
     const SizedBox(height:6),const Text(schoolLocation,textAlign:TextAlign.center),const SizedBox(height:8),const Text('School Management System',textAlign:TextAlign.center),
     const SizedBox(height:18),Text('Choose your portal',style:Theme.of(context).textTheme.titleSmall),
@@ -73,7 +76,7 @@ class _SchoolHomeState extends State<SchoolHome>{
     final label=options[selected]['label'].toString();
     return LayoutBuilder(builder:(context,size){
       final wide=size.maxWidth>=840;
-      final nav=ListView(children:[const Padding(padding:EdgeInsets.fromLTRB(18,24,18,20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(schoolName,style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),SizedBox(height:6),Text(schoolLocation,style:TextStyle(fontSize:12))])),for(var i=0;i<options.length;i++)ListTile(leading:Icon(moduleIcon(options[i]['slug'].toString())),title:Text(options[i]['label'].toString()),selected:selected==i,onTap:(){choose(i);if(!wide)Navigator.pop(context);}),const Divider(),ListTile(title:Text('Signed in as ${api.user?['role']??''}'),dense:true),ListTile(leading:const Icon(Icons.lock_outline),title:const Text('Change password'),onTap:changePassword),ListTile(leading:const Icon(Icons.logout),title:const Text('Sign out'),onTap:logout)]);
+      final nav=ListView(children:[Padding(padding:const EdgeInsets.fromLTRB(18,24,18,20),child:Row(crossAxisAlignment:CrossAxisAlignment.center,children:[Image.asset(schoolLogoAsset,width:52,height:52,fit:BoxFit.contain,semanticLabel:'School crest'),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(schoolName,style:TextStyle(fontSize:15,fontWeight:FontWeight.bold)),SizedBox(height:6),Text(schoolLocation,style:TextStyle(fontSize:12))]))])),for(var i=0;i<options.length;i++)ListTile(leading:Icon(moduleIcon(options[i]['slug'].toString())),title:Text(options[i]['label'].toString()),selected:selected==i,onTap:(){choose(i);if(!wide)Navigator.pop(context);}),const Divider(),ListTile(title:Text('Signed in as ${api.user?['role']??''}'),dense:true),ListTile(leading:const Icon(Icons.lock_outline),title:const Text('Change password'),onTap:changePassword),ListTile(leading:const Icon(Icons.logout),title:const Text('Sign out'),onTap:logout)]);
       final body=loading?const Center(child:CircularProgressIndicator()):error.isNotEmpty?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error),TextButton(onPressed:loadModules,child:const Text('Retry'))])):selected==0?const OverviewPage():options[selected]['slug']=='fees'?FinancePage(key:const ValueKey('fees'),api:api):options[selected]['slug']=='formal_exams'?ExaminationsPage(key:const ValueKey('formal_exams'),api:api):['class_register','report_cards'].contains(options[selected]['slug'])?AcademicPage(key:ValueKey(options[selected]['slug']),api:api,register:options[selected]['slug']=='class_register'):ModulePage(key:ValueKey(options[selected]['slug']),module:modules[selected-1]);
       return Scaffold(appBar:AppBar(title:Text(label),actions:[if(wide)IconButton(onPressed:logout,tooltip:'Sign out',icon:const Icon(Icons.logout))]),drawer:wide?null:Drawer(child:nav),body:Row(children:[if(wide)SizedBox(width:240,child:Material(color:Colors.white,child:nav)),if(wide)const VerticalDivider(width:1),Expanded(child:body)]));
     });

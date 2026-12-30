@@ -122,7 +122,7 @@ async function timetablePage(){
     const model=timetableModel(next,classes,staff,state), print=document.createElement('div');
     print.id='ttPrintTarget';print.className=state.view==='week'?'tt-week-print':'tt-day-print';
     const options={showForm:!state.form&&classes.length!==1,day:state.day,scope:names()};
-    print.innerHTML='<header class="tt-print-header"><strong>'+esc(schoolProfile.name)+'</strong><span>'+esc(schoolProfile.location)+'</span><h1>'+esc(state.view==='week'?'Weekly teaching timetable':state.day+' teaching timetable')+'</h1><p>'+esc(names())+(state.query?' · Search: '+esc(state.query):'')+'</p>'+(demoMode?'<p>Demo schedule · fictional records</p>':'')+'</header>'+
+    print.innerHTML='<header class="tt-print-header">'+schoolDocumentBrand()+'<h1>'+esc(state.view==='week'?'Weekly teaching timetable':state.day+' teaching timetable')+'</h1><p>'+esc(names())+(state.query?' · Search: '+esc(state.query):'')+'</p>'+(demoMode?'<p>Demo schedule · fictional records</p>':'')+'</header>'+
       (state.view==='day'?timetableDay(model,options):timetableWeek(model,options));
     document.body.append(print);document.body.classList.add('tt-print');
     try{window.print()}finally{document.body.classList.remove('tt-print');print.remove()}
