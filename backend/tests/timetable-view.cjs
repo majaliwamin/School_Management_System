@@ -20,15 +20,30 @@ test('form teacher and search filters preserve the same period grid',()=>{
  const m=timetableModel(rows,classes,staff,{form:'1',teacher:'1',query:'lab'},periods);assert.deepEqual(m.visible.map(r=>r.id),[3]);assert.equal(m.slots.length,6);
  const empty=timetableModel(rows,classes,staff,{form:'4'},periods);assert.equal(empty.visible.length,0);assert.equal(empty.slots.length,6);
 });
-test('spreadsheet: Monday–Friday rows, defined period headers, empty cells, writable actions',()=>{
+test('master spreadsheet: form headers, abbreviated day groups, periods, editable slots',()=>{
  const m=timetableModel(rows,classes,staff,{},periods),html=timetableWeek(m,{canWrite:true,today:'Monday'});
- assert.match(html,/DAY \/ PERIOD/);for(const d of TIMETABLE_DAYS)assert.match(html,new RegExp('scope="row" class="tt-day-head"><span>'+d+'</span>'));
- const body=html.split('<tbody>')[1].split('</tbody>')[0];assert.equal((body.match(/<tr(?:\s|>)/g)||[]).length,5);
- assert.match(html,/tt-today-row/);assert.match(html,/Period 1/);assert.match(html,/Period 3/);assert.match(html,/08:00–08:45/);assert.match(html,/tt-break-label">Break/);assert.match(html,/data-edit="1"/);assert.match(html,/data-edit="2"/);assert.match(html,/data-tt-add="Friday" data-start="10:15" data-end="11:00"/);assert.match(html,/Mariam Banda/);assert.match(html,/Form 2/);
+ assert.deepEqual(m.forms.map(f=>f.name),['Form 1','Form 2','Form 4']);
+ const head=html.split('<thead>')[1].split('</thead>')[0];assert.match(head,/DAY/);assert.match(head,/PERIOD \/ TIME/);
+ assert.deepEqual([...head.matchAll(/class="tt-form-head">([^<]+)</g)].map(x=>x[1]),['Form 1','Form 2','Form 4']);
+ assert.deepEqual([...html.matchAll(/class="tt-day-head" title="[^"]+"><span>([^<]+)</g)].map(x=>x[1]),['MON','TUE','WED','THU','FRI']);
+ assert.equal((html.match(/<tbody /g)||[]).length,5);assert.equal((html.match(/<tr class=/g)||[]).length,5*m.slots.length);
+ assert.match(html,/rowspan="6"/);assert.match(html,/tt-today-group/);assert.match(html,/Period 1/);assert.match(html,/Period 3/);assert.match(html,/08:00–08:45/);assert.match(html,/colspan="3" class="tt-sheet-cell tt-break-cell"/);
+ assert.match(html,/data-edit="1"/);assert.match(html,/data-edit="2"/);assert.match(html,/data-tt-add="Friday" data-class-id="4" data-start="10:15" data-end="11:00"/);assert.match(html,/Mariam Banda/);
  assert.doesNotMatch(timetableWeek(m,{canWrite:false}),/data-edit|data-tt-add|<button/);
+ const single=timetableWeek(timetableModel(rows,classes,staff,{form:'4'},periods),{canWrite:true});
+ assert.deepEqual([...single.matchAll(/class="tt-form-head">([^<]+)</g)].map(x=>x[1]),['Form 4']);
+ assert.doesNotMatch(single,/data-edit/);
 });
-test('day grid retains every period, not only occupied slots',()=>{
- const m=timetableModel(rows,classes,staff,{},periods),html=timetableDay(m,{day:'Tuesday',showForm:false});assert.match(html,/Chemistry/);assert.match(html,/Period 3/);assert.match(html,/Break/);assert.doesNotMatch(html,/Mathematics|Biology|tt-form-label/);assert.equal((html.split('<tbody>')[1].match(/<tr>/g)||[]).length,6);
+test('day grid retains every period and the same form headings',()=>{
+ const m=timetableModel(rows,classes,staff,{},periods),html=timetableDay(m,{day:'Tuesday'});
+ assert.match(html,/Chemistry/);assert.match(html,/Period 3/);assert.match(html,/Break/);assert.match(html,/<span>TUE<\/span>/);assert.doesNotMatch(html,/Mathematics|Biology|tt-form-label|<span>MON<\/span>/);assert.equal((html.match(/<tr class=/g)||[]).length,6);
+});
+test('role scoped forms and independent form occupancy',()=>{
+ const m=timetableModel(rows.filter(r=>r.class_id===1),[classes[2]],staff,{},periods);
+ assert.deepEqual(m.forms.map(f=>f.name),['Form 1']);
+ const html=timetableWeek(timetableModel(rows,classes,staff,{},periods),{canWrite:true});
+ assert.match(html,/data-tt-add="Monday" data-class-id="4" data-start="08:00"/);
+ assert.doesNotMatch(html,/data-tt-add="Monday" data-class-id="1" data-start="08:00"/);
 });
 test('filtered lessons are not rendered as free additions; break cells stay non-teaching',()=>{
  const html=timetableWeek(timetableModel(rows,classes,staff,{query:'zzz'},periods),{canWrite:true,filtered:true});assert.doesNotMatch(html,/data-tt-add/);assert.match(html,/Lesson outside current selection/);assert.equal(timetableBreak('Lunch break'),true);assert.equal(timetableBreak('Period 1'),false);
