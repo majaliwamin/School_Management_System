@@ -7,6 +7,7 @@ from ..auth import current_user
 from ..db import connect
 from ..settings_store import sync_years, current_calendar
 from .catalog import MODULES, BY_SLUG
+from .demo_timetable import normalized_room
 from .finance_store import minor, protect_legacy_fee, linked_money, mwk
 from ..permissions import READ, WRITE, require, scope, check_row, check_write_scope, public_record
 from ..accounts import metadata as account_metadata
@@ -71,8 +72,10 @@ def get_module(slug):
 
 def check_timetable(con,m,row,record_id=0):
     if m.slug!='timetable': return
-    clash=con.execute('SELECT id FROM timetable WHERE id!=? AND day=? AND start_time<? AND end_time>? AND (class_id=? OR teacher_id=? OR (room IS NOT NULL AND room=?))',(record_id,row['day'],row['end_time'],row['start_time'],row['class_id'],row['teacher_id'],row['room'])).fetchone()
-    if clash: raise HTTPException(409,'Class, teacher or room already has a lesson at this time')
+    overlapping=con.execute('SELECT class_id,teacher_id,room FROM timetable WHERE id!=? AND day=? AND start_time<? AND end_time>?',(record_id,row['day'],row['end_time'],row['start_time'])).fetchall()
+    room=normalized_room(row['room'])
+    if any(r['class_id']==row['class_id'] or r['teacher_id']==row['teacher_id'] or (room and normalized_room(r['room'])==room) for r in overlapping):
+        raise HTTPException(409,'Class, teacher or room already has a lesson at this time')
 
 def check_academic(con,m,row,record_id=0):
     if m.slug=='terms':

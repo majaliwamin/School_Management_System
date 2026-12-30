@@ -5,6 +5,7 @@ from unittest.mock import patch
 from app import db
 from app.school import profile, SCHOOL_FORMS, DEMO_LEARNERS, DEMO_STAFF
 from app.modules.catalog import BY_SLUG
+from app.modules.demo_timetable import ADDITIONAL_STAFF
 import smoke
 
 class SchoolBrandTests(unittest.TestCase):
@@ -37,7 +38,7 @@ class SchoolBrandTests(unittest.TestCase):
             self.assertEqual(sum(s['class_id']==c['id'] for s in learners),3)
             self.assertEqual(c['level'],'Secondary')
         _, staff=smoke.SchoolTest.call('/records/staff',token=token)
-        self.assertEqual({s['name'] for s in staff},{x[1] for x in DEMO_STAFF})
+        self.assertEqual({s['name'] for s in staff},{x[1] for x in (*DEMO_STAFF,*ADDITIONAL_STAFF)})
         _, terms=smoke.SchoolTest.call('/records/terms',token=token)
         _, report=smoke.SchoolTest.call(f"/academic/report?student_id={learners[0]['id']}&term_id={terms[0]['id']}",token=token)
         self.assertEqual(report['school'],expected)
