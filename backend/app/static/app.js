@@ -135,7 +135,7 @@ async function connectSchool(){
     if(health?.status!=='ok')throw new Error('Server not ready');
     clearTimeout(slow);
     demoMode=health.demo===true;applySchoolProfile(health.school);
-    $('demoBanner').classList.toggle('hidden',!demoMode);
+    $('demoBanner').classList.add('hidden');
     $('individualOption').hidden=!demoMode;$('individualOption').disabled=!demoMode;
     selectPortal($('loginForm').elements.portal.value);
     connectionReady=true;
