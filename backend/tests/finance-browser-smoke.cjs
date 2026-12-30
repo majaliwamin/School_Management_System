@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
   page.on('pageerror',e=>errors.push(e.message));
   page.on('dialog',d=>d.accept());
   await page.goto('http://127.0.0.1:8000');
-  await page.getByRole('button',{name:'Bursar',exact:true}).click();
+  await page.getByLabel('Portal',{exact:true}).selectOption('bursar');
   await page.getByLabel('Username').fill('bursar');await page.getByLabel('Password',{exact:true}).fill('tayob');
   await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByRole('navigation').getByRole('button',{name:'School finance'}).click();

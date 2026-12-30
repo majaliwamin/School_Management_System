@@ -5,23 +5,23 @@ from .modules.catalog import MODULES
 from .school import SCHOOL_FORMS, DEMO_LEARNERS, DEMO_STAFF
 from .modules.exam_store import init_examinations
 from .modules.finance_store import init_finance
+from .storage import connect_storage
+from .security import password_error
+from .settings_store import init_settings
 
 DEMO_PASSWORD='tayob'
 DEMO_ROLES=('admin','headteacher','teacher','bursar','student','parent')
 DB = Path(os.environ.get('SMS_DB_PATH', Path(__file__).resolve().parents[1]/'data'/'school.sqlite3'))
 def connect():
-    DB.parent.mkdir(parents=True,exist_ok=True)
-    con=sqlite3.connect(DB,timeout=10)
-    con.row_factory=sqlite3.Row
-    con.execute('PRAGMA foreign_keys=ON')
-    return con
+    return connect_storage(DB)
 
 def password_hash(password, salt=None):
     salt=salt or secrets.token_hex(16)
     return salt + ':' + hashlib.pbkdf2_hmac('sha256',password.encode(),bytes.fromhex(salt),600_000).hex()
 
-def init_db():
+def init_db(schema_only=False):
     with connect() as con:
+        con.execute('BEGIN IMMEDIATE')
         con.execute('CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL)')
         if 'active' not in {r['name'] for r in con.execute('PRAGMA table_info(users)')}:
             con.execute('ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1))')
@@ -39,6 +39,12 @@ def init_db():
             con.execute('CREATE TABLE IF NOT EXISTS '+m.slug+' ('+', '.join(cols)+')')
         con.execute('CREATE TABLE IF NOT EXISTS user_class_links(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE RESTRICT, PRIMARY KEY(user_id,class_id))')
         con.execute('CREATE TABLE IF NOT EXISTS user_student_links(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE RESTRICT, PRIMARY KEY(user_id,student_id))')
+        con.execute('CREATE TABLE IF NOT EXISTS login_attempts(attempt_key TEXT PRIMARY KEY, failures INTEGER NOT NULL, until_at INTEGER NOT NULL)')
+        if schema_only:
+            init_examinations(con,False)
+            init_finance(con,migrate=False)
+            init_settings(con,bootstrap=False)
+            return
         existing=con.execute('SELECT 1 FROM users LIMIT 1').fetchone()
         demo=os.environ.get('SMS_DEMO_MODE','1')=='1'
         if not demo and con.execute("SELECT 1 FROM app_meta WHERE key IN ('seeded','role_demo_seeded')").fetchone():
@@ -46,7 +52,7 @@ def init_db():
         if not existing:
             password=os.environ.get('SMS_ADMIN_PASSWORD')
             if not password and not demo: raise RuntimeError('Set SMS_ADMIN_PASSWORD before production startup.')
-            if not demo and len(password)<12: raise RuntimeError('Administrator password requires at least 12 characters.')
+            if not demo and (error:=password_error(password,'admin')): raise RuntimeError(error)
             con.execute('INSERT INTO users(username,password_hash,role) VALUES(?,?,?)',('admin',password_hash(password or DEMO_PASSWORD),'admin'))
         if demo and not con.execute("SELECT 1 FROM app_meta WHERE key='seeded'").fetchone():
             if not con.execute('SELECT 1 FROM students LIMIT 1').fetchone(): seed(con)
@@ -76,6 +82,7 @@ def init_db():
             con.execute("INSERT INTO app_meta VALUES('tayob_demo_brand_v1','yes')")
         init_examinations(con, demo)
         init_finance(con)
+        init_settings(con)
 
 
 

@@ -165,9 +165,9 @@ class _RecordEditorState extends State<RecordEditor>{
   if(f['choices_from']!=null){for(final r in widget.relations[f['choices_from']]??[]){if(r['status']=='Active'||r['name']==initial)choices[r['name'].toString()]=r['name'].toString();}}
   else if(kind=='relation'){for(final r in widget.relations[f['relation']]??[]){choices[r['id'].toString()]=widget.relationName(r);}}
   else{for(final o in f['options']){choices[o.toString()]=o.toString();}}
-  return DropdownButtonFormField<String>(value:choices.containsKey(initial)?initial:null,isExpanded:true,decoration:decoration,items:choices.entries.map((x)=>DropdownMenuItem(value:x.key,child:Text(x.value,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>values[key]=v??'',validator:kind=='password'?(v)=>((widget.row==null||(v??'').isNotEmpty)&&(v??'').length<12)?'At least 12 characters':null:validator,onSaved:(v)=>values[key]=v??'');
+  return DropdownButtonFormField<String>(value:choices.containsKey(initial)?initial:null,isExpanded:true,decoration:decoration,items:choices.entries.map((x)=>DropdownMenuItem(value:x.key,child:Text(x.value,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>values[key]=v??'',validator:kind=='password'?(v)=>((widget.row==null||(v??'').isNotEmpty)&&(v??'').length<8)?'At least 8 characters':null:validator,onSaved:(v)=>values[key]=v??'');
  }
- return TextFormField(initialValue:initial,obscureText:kind=='password',decoration:decoration,keyboardType:kind=='integer'||kind=='number'?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,validator:kind=='password'?(v)=>((widget.row==null||(v??'').isNotEmpty)&&(v??'').length<12)?'At least 12 characters':null:validator,onSaved:(v)=>values[key]=v??'');
+ return TextFormField(initialValue:initial,obscureText:kind=='password',decoration:decoration,keyboardType:kind=='integer'||kind=='number'?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,validator:kind=='password'?(v)=>((widget.row==null||(v??'').isNotEmpty)&&(v??'').length<8)?'At least 8 characters':null:validator,onSaved:(v)=>values[key]=v??'');
  }
 }
 
@@ -180,14 +180,14 @@ class _PasswordDialogState extends State<PasswordDialog> {
  bool busy=false; String error='';
  @override void dispose(){current.dispose();next.dispose();super.dispose();}
  Future<void> save() async {
-  if(next.text.length<12){setState(()=>error='Use at least 12 characters');return;}
+  if(next.text.length<8){setState(()=>error='Use at least 8 characters');return;}
   setState(()=>busy=true);
   try{await api.request('/auth/password',method:'POST',body:{'current_password':current.text,'new_password':next.text});if(mounted)Navigator.pop(context,true);}
   catch(e){if(mounted)setState((){busy=false;error=e.toString();});}
  }
  @override Widget build(BuildContext context)=>AlertDialog(title:const Text('Change password'),content:Column(mainAxisSize:MainAxisSize.min,children:[
   TextField(controller:current,obscureText:true,decoration:const InputDecoration(labelText:'Current password')),
-  TextField(controller:next,obscureText:true,decoration:const InputDecoration(labelText:'New password (12+ characters)')),
+  TextField(controller:next,obscureText:true,decoration:const InputDecoration(labelText:'New password (8+ characters)')),
   if(error.isNotEmpty)Text(error,style:const TextStyle(color:Colors.red)),
  ]),actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(context),child:const Text('Cancel')),FilledButton(onPressed:busy?null:save,child:const Text('Update password'))]);
 }

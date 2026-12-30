@@ -39,8 +39,8 @@ def ident(value,label):
     if type(value) is not int or not 0<value<2**63-1: raise HTTPException(422,'Invalid '+label)
     return value
 
-INVOICE_SQL="""SELECT f.*,s.first_name||' '||s.last_name learner,s.admission_no,s.class_id,c.name form
-FROM fees f JOIN students s ON s.id=f.student_id JOIN classes c ON c.id=s.class_id"""
+INVOICE_SQL="""SELECT f.*,s.first_name||' '||s.last_name learner,s.admission_no,s.class_id,COALESCE(h.form,c.name) form
+FROM fees f JOIN students s ON s.id=f.student_id JOIN classes c ON c.id=s.class_id LEFT JOIN fee_form_history h ON h.fee_id=f.id"""
 
 def scoped_invoices(con,user,extra='',args=()):
     where,params=scope(user,'fees','f')

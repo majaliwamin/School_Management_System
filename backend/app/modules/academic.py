@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
 from ..auth import current_user
 from ..db import connect
+from ..settings_store import historical_form
 from ..school import profile
 from ..permissions import require, check_row
 
@@ -89,6 +90,8 @@ def report(student_id: int, term_id: int, user=Depends(current_user)):
         learner = dict(con.execute("""SELECT s.id,s.admission_no,s.first_name,s.last_name,c.name class_name
                                       FROM students s JOIN classes c ON c.id=s.class_id WHERE s.id=?""",
                                    (student_id,)).fetchone())
+        original_form=historical_form(con,student_id,term['academic_year'])
+        if original_form: learner['class_name']=original_form
         args = (student_id, term['start_date'], term['end_date'])
         subjects = [dict(r) for r in con.execute("""SELECT subject,COUNT(*) assessments,
                  SUM(score) score,SUM(max_score) max_score FROM exams

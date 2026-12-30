@@ -26,7 +26,7 @@ def audit(con, user, action, module, ident):
     con.execute('INSERT INTO audit_log(actor,action,module,record_id) VALUES(?,?,?,?)',
                 (user['username'],action,module,ident))
 
-def init_finance(con):
+def init_finance(con,migrate=True):
     # No receipt date or payment method was stored in the legacy fees table.
     # Import the existing paid total once as an explicitly undated opening credit.
     con.execute("""CREATE TABLE IF NOT EXISTS finance_opening(
@@ -53,7 +53,7 @@ def init_finance(con):
     con.execute('CREATE INDEX IF NOT EXISTS finance_payments_fee ON finance_payments(fee_id)')
     con.execute('CREATE INDEX IF NOT EXISTS finance_payments_date ON finance_payments(payment_date)')
     con.execute('CREATE INDEX IF NOT EXISTS finance_expenses_date ON finance_expenses(expense_date)')
-    if not con.execute("SELECT 1 FROM app_meta WHERE key='finance_ledger_v1'").fetchone():
+    if migrate and not con.execute("SELECT 1 FROM app_meta WHERE key='finance_ledger_v1'").fetchone():
         for r in con.execute('SELECT id,amount_due,amount_paid FROM fees').fetchall():
             # Historical CRUD accepted at most two decimals and prevented overpayment.
             billed, paid = minor(r['amount_due']), minor(r['amount_paid'])

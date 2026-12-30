@@ -154,9 +154,10 @@ class FinanceTests(unittest.TestCase):
 
     def test_07_reinit_preserves_ledger(self):
         from app.modules.finance_store import init_finance
-        db=smoke.SchoolTest.tmp.name+'/test.sqlite3'
-        with sqlite3.connect(db) as con:
-            con.row_factory=sqlite3.Row
+        from app.storage import connect_storage
+        from pathlib import Path
+        db=Path(smoke.SchoolTest.tmp.name)/'test.sqlite3'
+        with connect_storage(db) as con:
             before=con.execute('SELECT COUNT(*),SUM(amount_minor) FROM finance_opening').fetchone()
             receipts=con.execute('SELECT COUNT(*) FROM finance_payments').fetchone()[0]
             init_finance(con);init_finance(con)

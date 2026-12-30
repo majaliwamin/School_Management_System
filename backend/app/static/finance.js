@@ -13,6 +13,7 @@ async function financePage() {
   const table=(heads,rows)=>'<div class="table-scroll"><table class="records"><thead><tr>'+heads.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="'+heads.length+'" class="empty">No records found.</td></tr>')+'</tbody></table></div>';
   const badge=status=>'<span class="pill '+(['Overdue','Voided'].includes(status)?'red':status==='Part paid'?'warn':'')+'">'+esc(status)+'</span>';
   const guid=()=>typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function'?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+  let billingDefaults={fee_templates:[]};
   let summary, invoices=[],receipts=[],expenses=[],tab='invoices',studentRows=[],classRows=[],selectedId=null;
   let reportRange={start:localDate().slice(0,7)+'-01',end:localDate()},report=null,search='',term='',form='',onlyArrears=false;
   root.innerHTML='<div class="page-heading"><div><h1>School finance</h1><p>Fees, instalments and transaction records · MWK</p></div></div><div id="financeTotals" class="stats finance-stats"></div><div id="financeTabs" class="finance-tabs" role="group" aria-label="Finance sections"></div><p id="financeError" class="error" role="alert"></p><div id="financeEditor"></div><div id="financeBody"></div><div id="financeDetail"></div>';
@@ -49,7 +50,7 @@ async function financePage() {
       $f('invoiceTable').querySelectorAll('[data-fin-id]').forEach(btn=>btn.onclick=()=>showInvoice(Number(btn.dataset.finId)));
     };
     $f('financeSearch').oninput=draw;$f('feeTerm').onchange=draw;$f('feeForm').onchange=draw;$f('onlyArrears').onchange=draw;draw();
-    if(summary.can_write)$f('issueFee').onclick=e=>lock(e.currentTarget,async()=>{[studentRows,classRows]=await Promise.all([api('/records/students'),api('/records/classes')]);if(here())issueForm()});
+    if(summary.can_write)$f('issueFee').onclick=e=>lock(e.currentTarget,async()=>{[studentRows,classRows,billingDefaults]=await Promise.all([api('/records/students'),api('/records/classes'),api('/operations/defaults')]);if(here())issueForm()});
   }
   function formPanel(title,fields,submit,handler){
     editor.innerHTML='<section class="panel finance-editor"><div class="panel-heading"><h2>'+esc(title)+'</h2><button type="button" class="row-btn" id="closeFinanceEditor">Cancel</button></div><form id="financeForm"><div class="finance-form-grid">'+fields+'</div><p id="financeFormError" class="error" role="alert"></p><button class="primary" type="submit">'+esc(submit)+'</button></form></section>';
@@ -62,13 +63,17 @@ async function financePage() {
     const target=select('target','Bill to',opt('student','Individual learner')+opt('class','All active learners in a form'));
     const student=select('student_id','Learner',opt('','Select learner')+studentRows.filter(x=>x.status==='Active').map(x=>opt(x.id,x.first_name+' '+x.last_name+' · '+x.admission_no)).join(''));
     const klass=select('class_id','Form',opt('','Select form')+classRows.map(x=>opt(x.id,x.name)).join(''));
-    const issueEditor=formPanel('Issue school fees',target+student+klass+input('term','Term label (e.g. 2027 · Term 1)','',true,120)+amountField('amount','Fee per learner (MWK)')+dateField('due_date','Due date'),'Issue invoice(s)',async(data)=>{
+    const templates=billingDefaults.fee_templates.length?'<label>Fee template (optional)<select id="feeTemplateChoice">'+opt('','Custom fee')+billingDefaults.fee_templates.map(t=>opt(t.id,t.form+' · '+t.academic_year+' · '+t.term_name+' · '+cash(t.amount))).join('')+'</select></label>':'';
+    const issueEditor=formPanel('Issue school fees',target+student+klass+templates+input('term','Term label (e.g. 2027 · Term 1)','',true,120)+amountField('amount','Fee per learner (MWK)')+dateField('due_date','Due date'),'Issue invoice(s)',async(data)=>{
       if(data.target==='class'&&!confirm('Issue this amount to every active learner in the selected form? Existing invoices for the term will be skipped.'))return;
       const result=await req('/invoices','POST',{term:data.term,amount:data.amount,due_date:data.due_date,...(data.target==='class'?{class_id:Number(data.class_id)}:{student_id:Number(data.student_id)})});
       if(!here())return;editor.replaceChildren();toast(result.created+' issued · '+result.skipped+' duplicates skipped');search='';term='';form='';onlyArrears=false;await reload();
     });
     const sync=()=>{for(const [name,show] of [['student_id',issueEditor.elements.target.value==='student'],['class_id',issueEditor.elements.target.value==='class']]){issueEditor.elements[name].disabled=!show;issueEditor.elements[name].parentElement.classList.toggle('hidden',!show)}};
     issueEditor.elements.target.onchange=sync;sync();
+    const template=issueEditor.querySelector('#feeTemplateChoice');
+    if(template)template.onchange=()=>{const t=billingDefaults.fee_templates.find(x=>String(x.id)===template.value);if(!t)return;issueEditor.elements.target.value='class';sync();issueEditor.elements.class_id.value=String(t.class_id);issueEditor.elements.term.value=t.academic_year+' · '+t.term_name;issueEditor.elements.amount.value=t.amount;issueEditor.elements.due_date.value=t.due_date;};
+
   }
   function showInvoice(id){
     const x=invoices.find(i=>i.id===id);if(!x)return;selectedId=id;
