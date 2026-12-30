@@ -29,8 +29,12 @@ const ok=(health={status:'ok',demo:true,school:{name:'Abubaker Tayob Girls Islam
  assert.match(html,/connectionRetry/);
  assert.match(html,/<select id="portalChoices" name="portal"/);
  assert.doesNotMatch(html,/class="portal-option/);
+ // Keep the form accessible without repeating the submit button as a heading.
+ assert.doesNotMatch(html,/<h[1-6][^>]*>\s*Sign in\s*<\/h[1-6]>/i);
+ assert.match(html,/<form id="loginForm"[^>]+aria-label="School portal login"/);
  // The sign-in button must be the last element of the form, in demo and production.
  assert.match(html,/<button[^>]+id="signInButton"[^>]*>(?:(?!<\/button>)[\s\S])*<\/button>\s*<\/form>/);
+ assert.match(html,/<button[^>]+id="signInButton"[^>]*>Sign in/);
  assert.doesNotMatch(html,/id="demoInfo"|Demo password:/);
  assert.doesNotMatch(source,/demoInfo/);
  const a=fixture({blockedStorage:true});
