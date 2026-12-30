@@ -60,6 +60,8 @@ class RoleTests(unittest.TestCase):
         self.assertEqual(self.call('bursar','/records/students','DELETE',{})[0],405)
         data={'student_id':1,'term':'AUTH TEST','amount_due':100,'amount_paid':40,'due_date':'2026-12-30'}
         self.assertEqual(self.call('headteacher','/records/fees','POST',data)[0],403)
+        self.assertEqual(self.call('bursar','/records/fees','POST',data)[0],422)
+        data['amount_paid']=0
         code,row=self.call('bursar','/records/fees','POST',data);self.assertEqual(code,201)
         self.assertEqual(self.call('bursar',f"/records/fees/{row['id']}",'DELETE')[0],200)
         self.assertEqual(self.call('bursar','/records/students/1','DELETE')[0],403)

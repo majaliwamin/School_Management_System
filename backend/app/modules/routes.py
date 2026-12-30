@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from ..auth import current_user
 from ..db import connect
 from .catalog import MODULES, BY_SLUG
+from .finance_store import minor, protect_legacy_fee, linked_money, mwk
 from ..permissions import READ, WRITE, require, scope, check_row, check_write_scope, public_record
 from ..accounts import metadata as account_metadata
 
@@ -58,7 +59,7 @@ def validate(m,data):
     if m.slug=='fees':
         if clean['amount_paid']>clean['amount_due']: raise HTTPException(422,'Amount paid cannot exceed amount due')
         for key in ('amount_due','amount_paid'):
-            clean[key]=round(clean[key],2)
+            clean[key]=minor(data[key])/100
     if m.slug=='exams' and clean['score']>clean['max_score']: raise HTTPException(422,'Score cannot exceed maximum score')
     if m.slug=='timetable' and clean['start_time']>=clean['end_time']: raise HTTPException(422,'End time must be after start time')
     return clean
@@ -109,6 +110,7 @@ def create_record(slug: str,body:dict,user=Depends(current_user)):
         with connect() as con:
             con.execute('BEGIN IMMEDIATE')
             check_write_scope(con,user,slug,row)
+            if slug=="fees": protect_legacy_fee(con,row)
             check_timetable(con,m,row)
             check_academic(con,m,row)
             cur=con.execute(f'INSERT INTO {m.slug} ({",".join(row)}) VALUES ({",".join("?" for _ in row)})',tuple(row.values()))
@@ -125,6 +127,7 @@ def update_record(slug:str,record_id:int,body:dict,user=Depends(current_user)):
             con.execute('BEGIN IMMEDIATE')
             check_row(con,user,slug,record_id)
             check_write_scope(con,user,slug,row)
+            if slug=="fees": protect_legacy_fee(con,row,record_id)
             check_timetable(con,m,row,record_id)
             check_academic(con,m,row,record_id)
             cur=con.execute(f'UPDATE {m.slug} SET '+','.join(k+'=?' for k in row)+' WHERE id=?',(*row.values(),record_id))
@@ -140,6 +143,8 @@ def delete_record(slug:str,record_id:int,user=Depends(current_user)):
         with connect() as con:
             con.execute('BEGIN IMMEDIATE')
             check_row(con,user,slug,record_id)
+            if slug=='fees' and linked_money(con,record_id):
+                raise HTTPException(409,'Fee invoices with payment history cannot be deleted. Void erroneous receipts instead.')
             if slug=='subjects' and subject_used(con,con.execute('SELECT name FROM subjects WHERE id=?',(record_id,)).fetchone()['name']):
                 raise HTTPException(409,'Subject is in use. Archive it instead.')
             cur=con.execute(f'DELETE FROM {m.slug} WHERE id=?',(record_id,))
@@ -169,7 +174,7 @@ def dashboard(user=Depends(current_user)):
             result.update(attendance_today=round(attended/count*100,1) if count else None, attendance_marked=count)
         if 'fees' in allowed:
             where,args=scope(user,'fees')
-            result['fees']=dict(con.execute('SELECT COALESCE(SUM(amount_due),0) due,COALESCE(SUM(amount_paid),0) paid FROM fees WHERE '+where,args).fetchone())
+            result['fees']={k:mwk(v) for k,v in dict(con.execute('SELECT COALESCE(SUM(CAST(ROUND(amount_due*100) AS INTEGER)),0) due,COALESCE(SUM(CAST(ROUND(amount_paid*100) AS INTEGER)),0) paid FROM fees WHERE '+where,args).fetchone()).items()}
         if 'timetable' in allowed:
             where,args=scope(user,'timetable','t')
             result['lessons']=[dict(r) for r in con.execute('SELECT t.*,c.name class_name,s.name teacher_name FROM timetable t JOIN classes c ON c.id=t.class_id JOIN staff s ON s.id=t.teacher_id WHERE day=? AND ('+where+') ORDER BY start_time',(date.today().strftime('%A'),*args))]
