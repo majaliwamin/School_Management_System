@@ -1,5 +1,7 @@
 """Scheduling regression test: UI restructure must not change data or role boundaries."""
 import unittest
+from app import db
+from app.settings_store import DEMO_PERIODS, init_demo_periods
 import smoke
 
 class TimetableTests(unittest.TestCase):
@@ -26,6 +28,24 @@ class TimetableTests(unittest.TestCase):
             self.assertEqual(code,200);self.assertEqual({r['class_id'] for r in rows},ids)
             self.assertEqual(self.call(role,method='POST',data={})[0],403)
         self.assertEqual(self.call('bursar')[0],403)
+    def test_period_template_is_accessible_and_preserves_configured_periods(self):
+        _, defaults=self.call('teacher','/operations/defaults')
+        self.assertEqual([(p['name'],p['start_time'],p['end_time']) for p in defaults['periods']],list(DEMO_PERIODS))
+        self.assertEqual(self.call('teacher','/operations/periods','PUT',{'periods':[]})[0],403)
+        # Existing custom settings and deliberate removal are not overwritten on boot.
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temp,patch.object(db,'DB',Path(temp)/'demo.db'):
+            db.init_db()
+            with db.connect() as con:
+                con.execute('DELETE FROM school_periods')
+                con.execute("INSERT INTO school_periods(name,start_time,end_time) VALUES('Custom','07:30','08:00')")
+                init_demo_periods(con)
+                self.assertEqual([r['name'] for r in con.execute('SELECT name FROM school_periods')],['Custom'])
+                con.execute('DELETE FROM school_periods')
+                init_demo_periods(con)
+                self.assertEqual(con.execute('SELECT COUNT(*) FROM school_periods').fetchone()[0],0)
     def test_02_clash_checks_and_valid_add_edit_delete(self):
         row={'class_id':4,'teacher_id':2,'subject':'Biology','day':'Monday','start_time':'08:45','end_time':'09:00','room':'C01'}
         # Boundary-touching lessons do not overlap.

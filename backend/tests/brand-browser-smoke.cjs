@@ -41,6 +41,7 @@ const assert=require('node:assert/strict');
   await page.getByRole('navigation').getByRole('button',{name:'Timetable'}).click();
   await page.getByRole('table',{name:'Monday to Friday lesson timetable'}).waitFor();
   await page.evaluate(()=>{window.print=()=>{const el=document.querySelector('#ttPrintTarget .school-logo-document');window.printedLogo=el?.getAttribute('src')}});
+  await page.getByRole('button',{name:'Timetable options'}).click();
   await page.locator('#ttPrint').click();
   assert.equal(await page.evaluate(()=>window.printedLogo),'/assets/school-logo.png?v=0.5.2');
   assert.deepEqual(errors,[]);
