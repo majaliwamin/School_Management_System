@@ -7,7 +7,9 @@ write semantics as BEGIN IMMEDIATE (including fee and timetable checks).
 import os, re, sqlite3
 from collections.abc import Mapping
 
-IDENTITY_TABLES=frozenset(('users','audit_log','terms','subjects','classes','students','staff','attendance','fees','exams','timetable','exam_sessions','exam_papers','finance_installments','finance_payments','finance_expenses','school_years','school_periods','school_fee_templates','promotions'))
+from .modules.catalog import MODULES
+
+IDENTITY_TABLES=frozenset(('users','audit_log','terms','subjects','classes','students','staff','attendance','fees','exams','timetable','exam_sessions','exam_papers','finance_installments','finance_payments','finance_expenses','school_years','school_periods','school_fee_templates','promotions')) | frozenset(m.slug for m in MODULES)
 WRITE_LOCK=1533239206
 
 def database_url():

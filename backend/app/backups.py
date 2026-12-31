@@ -14,6 +14,7 @@ from .auth import current_user
 from .db import connect, password_hash, init_db
 from .storage import backend_name, reset_identities
 from .modules.finance_store import audit
+from .modules.catalog import MODULES
 
 logger=logging.getLogger(__name__)
 router=APIRouter(prefix='/api/operations/backup',tags=['Recovery'])
@@ -23,6 +24,8 @@ TABLES=('app_meta','users','terms','subjects','classes','students','staff','atte
         'user_class_links','user_student_links','audit_log','exam_grade_bands','exam_sessions','exam_papers','exam_roster','exam_marks',
         'finance_opening','finance_installments','finance_payments','finance_expenses','school_years','school_settings','school_periods',
         'school_fee_templates','promotions','fee_form_history')
+LEGACY_TABLES=TABLES
+TABLES=TABLES+tuple(m.slug for m in MODULES if m.slug not in TABLES)
 MAGIC=b'SMSRECOVERY1\n'
 MAX_BYTES=50*1024*1024
 
@@ -39,7 +42,7 @@ def decrypt(blob,passphrase):
     raw=blob[len(MAGIC):]
     try:data=json.loads(Fernet(key_for(passphrase,raw[:16])).decrypt(raw[16:]))
     except (InvalidToken,ValueError):raise ValueError('Recovery file is damaged or the passphrase is incorrect') from None
-    if data.get('format')!=1 or set(data.get('tables',{}))!=set(TABLES):
+    if data.get('format')!=1 or set(data.get('tables',{})) not in (set(TABLES),set(LEGACY_TABLES)):
         raise ValueError('Unsupported recovery schema')
     return data
 
@@ -69,7 +72,7 @@ def restore(blob,passphrase):
                 columns={x.name for x in cur._cur.description};cur._cur.close()
             else:
                 columns={x[0] for x in cur.description};cur.close()
-            for row in data['tables'][table]:
+            for row in data['tables'].get(table,[]):
                 if not isinstance(row,dict) or not row or not set(row)<=columns:
                     raise ValueError('Invalid recovery row or column')
                 keys=list(row)

@@ -27,3 +27,8 @@ This is also the migration route from SQLite to an empty PostgreSQL database of 
 
 ## Calendar progression
 Create the next academic year and its terms in School settings. Before activating its first term, preview promotion and choose which learners to advance, retain, or graduate. Verify capacity and decisions. Form 4 graduation retains the student's records and prior form. A student cannot be progressed twice from the same year. Unprocessed learners remain in their current forms if a manager explicitly confirms the term transition. Earlier forms are preserved in academic reports where progression history exists; existing formal exam rosters and payment receipts already hold their own snapshots.
+
+## School services release (0.8.0)
+The web workspace groups 17 new record modules in School services, including teacher assignments and cover, learner history, dormitory and boarding registers, leave and visitors, notices and events, learning tasks and text submissions, library copies and loans, inventory, budget lines and payroll planning. Teaching workload compares weekly timetable periods against active-term teacher allocations; performance analytics uses published examination results only. The server validates key conflicts and class/learner scopes. Encrypted exports include these tables and older exports can be restored with empty new tables.
+
+These workflows are registers and planning tools: they do not send messages, process salaries or payments, reconcile bank statements, handle file uploads or support offline synchronization. A persistent production database, durable scheduled backup destination and institutional account-recovery process remain separate activation tasks. Test production storage and mobile/native clients before relying on them.

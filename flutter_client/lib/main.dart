@@ -116,7 +116,11 @@ class _ModulePageState extends State<ModulePage>{
  String get slug=>widget.module['slug'];List<Map<String,dynamic>> get fields=>List<Map<String,dynamic>>.from(widget.module['fields']);
  @override void initState(){super.initState();load();}
  Future<void> load() async{try{final next=await api.list('/records/$slug');final relationData=<String,List<Map<String,dynamic>>>{};for(final f in fields){final rel=f['relation']??f['choices_from'];if(rel!=null&&!relationData.containsKey(rel))relationData[rel]=await api.list('/records/$rel');}final periodData=slug=='timetable'?List<Map<String,dynamic>>.from((await api.request('/operations/defaults'))['periods'] as List):<Map<String,dynamic>>[];if(mounted)setState((){rows=next;relations=relationData;periods=periodData;loading=false;error='';});}catch(e){if(mounted)setState((){error=e.toString();loading=false;});}}
- String relationName(Map<String,dynamic> r)=>r['name']?.toString()??'${r['first_name']} ${r['last_name']} · ${r['admission_no']}';
+ String relationName(Map<String,dynamic> r){
+  if(r['subject']!=null&&r['day']!=null)return '${r['day']} · ${r['start_time']}–${r['end_time']} · ${r['subject']} · #${r['id']}';
+  if(r['name']!=null)return '${r['name']}${r['accession']!=null?' · ${r['accession']}':r['academic_year']!=null?' · ${r['academic_year']}':''}';
+  return '${r['first_name']} ${r['last_name']} · ${r['admission_no']}';
+ }
  String display(Map<String,dynamic> f,dynamic value){if(f['kind']=='multirelation'){final ids=(value as List?)??[];return (relations[f['relation']]??[]).where((r)=>ids.contains(r['id'])).map(relationName).join(', ');}if(f['relation']!=null){for(final r in relations[f['relation']]??[]){if(r['id'].toString()==value.toString())return relationName(r);}return '—';}return value?.toString()??'—';}
  Future<void> edit([Map<String,dynamic>? row]) async{
   final result=await showDialog<Map<String,dynamic>>(context:context,builder:(context)=>RecordEditor(fields:fields,relations:relations,row:row,relationName:relationName,title:'${row==null?'Add':'Edit'} ${widget.module['singular']}',onSave:(data)async{await api.request('/records/$slug${row==null?'':'/${row['id']}'}',method:row==null?'POST':'PUT',body:data);}));

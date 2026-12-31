@@ -132,3 +132,14 @@
 .ops-note{background:#eef5f1;border-radius:8px;padding:12px;color:#315e4f;font-size:12px;line-height:1.5;margin:12px 0}
 .ops-selection{width:18px;height:18px}.ops-workspace .records select{font:inherit;padding:7px;border:1px solid var(--line);border-radius:6px;background:white}
 @media(max-width:800px){.ops-grid{grid-template-columns:1fr}.ops-period{grid-template-columns:1fr 1fr}.ops-period label:first-child{grid-column:1/-1}.ops-period .row-btn{grid-column:1/-1;justify-self:end}}
+
+/* School services: group related workflows rather than crowding the sidebar. */
+.service-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.service-links{display:grid;gap:8px}
+.service-link{display:flex;align-items:center;text-align:left;gap:12px;min-height:46px;width:100%;padding:10px 12px;background:#f8faf9;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-weight:600}
+.service-link:hover,.service-link:focus-visible{background:#e7f4f0;border-color:var(--accent)}
+.service-link svg{width:19px;height:19px;flex:none;color:var(--accent-dark)}
+.service-link span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.service-link span:last-child{color:var(--muted);font-size:22px;line-height:1}
+.service-back{margin-bottom:14px}.service-stats{margin-top:16px}.service-section{margin:14px 0}
+@media(max-width:760px){.service-groups{grid-template-columns:1fr;gap:12px}.service-link{padding:9px 10px}}

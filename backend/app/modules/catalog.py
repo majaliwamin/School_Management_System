@@ -48,5 +48,62 @@ MODULES = (
   field('class_id','Form','relation',relation='classes'),field('subject','Subject',choices_from='subjects'),field('teacher_id','Teacher','relation',relation='staff'),
   field('day','Day','select',options=['Monday','Tuesday','Wednesday','Thursday','Friday']),
   field('start_time','Start time','time'),field('end_time','End time','time'),field('room','Room',required=False),),('class_id','day','start_time')),
+ # Operational extensions use the same validated, audited record workflow.
+ Module('teacher_assignments','Teaching allocations','allocation','staff',(
+  field('teacher_id','Teacher','relation',relation='staff'),field('class_id','Form','relation',relation='classes'),
+  field('subject_id','Subject','relation',relation='subjects'),field('term_id','Term','relation',relation='terms'),
+  field('target_periods','Target periods per week','integer',minimum=1,maximum=50),),('teacher_id','class_id','subject_id','term_id')),
+ Module('substitutions','Lesson substitutions','substitution','timetable',(
+  field('lesson_id','Lesson','relation',relation='timetable'),field('date','Date','date'),
+  field('substitute_id','Substitute teacher','relation',relation='staff'),field('reason','Reason',required=False),),('lesson_id','date')),
+ Module('learner_events','Learner history','learner event','students',(
+  field('student_id','Learner','relation',relation='students'),field('date','Date','date'),
+  field('kind','Event','select',options=['Admission','Transfer','Withdrawal','Graduation','Pastoral support','Disciplinary follow-up']),
+  field('note','Record / follow-up'),),()),
+ Module('dormitories','Dormitories','dormitory','class',(
+  field('name','Dormitory'),field('capacity','Beds','integer',minimum=1,maximum=500),),('name',)),
+ Module('boarding','Boarding allocations','allocation','students',(
+  field('student_id','Learner','relation',relation='students'),field('dormitory_id','Dormitory','relation',relation='dormitories'),
+  field('bed','Bed number'),field('start_date','Start date','date'),field('status','Status','select',options=['Active','Ended']),),()),
+ Module('boarding_roll','Boarding roll call','roll call record','attendance',(
+  field('student_id','Learner','relation',relation='students'),field('date','Date','date'),
+  field('session','Session','select',options=['Morning','Evening']),field('status','Status','select',options=['Present','Absent','Excused']),),('student_id','date','session')),
+ Module('leave_register','Boarding leave','leave entry','attendance',(
+  field('student_id','Learner','relation',relation='students'),field('start_date','Departure date','date'),
+  field('end_date','Expected return','date'),field('status','Status','select',options=['Requested','Approved','Returned','Declined']),
+  field('reason','Reason'),),()),
+ Module('visitors','Visitor register','visitor record','students',(
+  field('name','Visitor name'),field('date','Date','date'),field('arrival','Arrival','time'),
+  field('departure','Departure','time',required=False),field('purpose','Purpose'),),()),
+ Module('school_events','Academic calendar','event','timetable',(
+  field('name','Event'),field('start_date','Start date','date'),field('end_date','End date','date'),
+  field('kind','Category','select',options=['Academic','Examination','Holiday','Meeting','Other']),
+  field('class_id','Form (blank = all)','relation',required=False,relation='classes'),field('note','Details',required=False),),()),
+ Module('notices','Announcements','announcement','class',(
+  field('name','Title'),field('date','Publish date','date'),field('class_id','Form (blank = all)','relation',required=False,relation='classes'),
+  field('message','Message'),),()),
+ Module('learning_tasks','Learning materials and assignments','learning item','exams',(
+  field('name','Title'),field('class_id','Form','relation',relation='classes'),field('subject_id','Subject','relation',relation='subjects'),
+  field('kind','Type','select',options=['Notes','Assignment','Revision exercise']),
+  field('instructions','Instructions'),field('due_date','Due date','date',required=False),),()),
+ Module('assignment_submissions','Assignment submissions','submission','exams',(
+  field('task_id','Assignment','relation',relation='learning_tasks'),field('student_id','Learner','relation',relation='students'),
+  field('answer','Response'),),('task_id','student_id')),
+ Module('library_copies','Library catalogue','book copy','class',(
+  field('name','Book title'),field('accession','Accession number'),field('author','Author',required=False),
+  field('status','Condition','select',options=['Available','Repair','Retired']),),('accession',)),
+ Module('library_loans','Library loans','loan','attendance',(
+  field('copy_id','Book copy','relation',relation='library_copies'),field('student_id','Learner','relation',relation='students'),
+  field('loan_date','Loan date','date'),field('due_date','Due date','date'),
+  field('returned_date','Returned date','date',required=False),),()),
+ Module('assets','Inventory and assets','asset','class',(
+  field('name','Asset / item'),field('asset_code','Asset code'),field('category','Category','select',options=['Laboratory','Classroom','IT','Boarding','Office','Other']),
+  field('quantity','Quantity','integer',minimum=0),field('location','Location'),field('status','Condition','select',options=['Good','Needs repair','Retired']),),('asset_code',)),
+ Module('budget_lines','Budget planning','budget line','fees',(
+  field('term_id','Term','relation',relation='terms'),field('name','Budget category'),field('planned','Planned amount (MWK)','number',minimum=0),),('term_id','name')),
+ Module('payroll_plans','Payroll planning','salary plan','fees',(
+  field('staff_id','Staff member','relation',relation='staff'),field('month','Pay period (first day)','date'),
+  field('gross','Gross amount (MWK)','number',minimum=0),field('deductions','Deductions (MWK)','number',minimum=0),),('staff_id','month')),
+
 )
 BY_SLUG={m.slug:m for m in MODULES}

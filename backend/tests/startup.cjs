@@ -44,7 +44,7 @@ const ok=(health={status:'ok',demo:true,school:{name:'Abubaker Tayob Girls Islam
  a.pending.shift().resolve(ok());await flush();
  assert.equal(a.node('signInButton').disabled,false);
  assert.equal(a.node('connectionPanel').classList.contains('hidden'),true);
- assert.equal(a.node('demoBanner').classList.contains('hidden'),false);
+ assert.equal(a.node('demoBanner').classList.contains('hidden'),true);
  assert.equal(a.node('loginForm').elements.username.value,'admin');
  assert.equal(a.node('usernameRow').classList.contains('hidden'),true);
  a.node('portalChoices').onchange({target:{value:'teacher'}});

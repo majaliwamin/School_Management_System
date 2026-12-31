@@ -7,10 +7,13 @@ from ..auth import current_user
 from ..db import connect
 from ..settings_store import sync_years, current_calendar
 from .catalog import MODULES, BY_SLUG
+from .extension_rules import check_extension
 from .demo_timetable import normalized_room
 from .finance_store import minor, protect_legacy_fee, linked_money, mwk
 from ..permissions import READ, WRITE, require, scope, check_row, check_write_scope, public_record
 from ..accounts import metadata as account_metadata
+
+RETAIN_HISTORY={'learner_events','boarding_roll','leave_register','visitors','library_loans','assignment_submissions'}
 
 router=APIRouter(prefix='/api',tags=['School modules'],dependencies=[Depends(current_user)])
 
@@ -22,7 +25,7 @@ def modules(user=Depends(current_user)):
         item=asdict(m)
         if m.slug=='students' and role in ('teacher','bursar','student','parent'):
             item['fields']=[f for f in item['fields'] if f['key'] in ('admission_no','first_name','last_name','class_id','status')]
-        item.update(can_write=m.slug in WRITE.get(role,set()),can_delete=m.slug in WRITE.get(role,set()))
+        item.update(can_write=m.slug in WRITE.get(role,set()),can_delete=m.slug in WRITE.get(role,set()) and m.slug not in RETAIN_HISTORY)
         result.append(item)
     if role=='admin':result.append(account_metadata())
     return result
@@ -123,6 +126,7 @@ def create_record(slug: str,body:dict,user=Depends(current_user)):
             if slug=="fees": protect_legacy_fee(con,row)
             check_timetable(con,m,row)
             check_academic(con,m,row)
+            check_extension(con,slug,row)
             cur=con.execute(f'INSERT INTO {m.slug} ({",".join(row)}) VALUES ({",".join("?" for _ in row)})',tuple(row.values()))
             id=cur.lastrowid
             if slug=='terms':sync_years(con)
@@ -141,6 +145,7 @@ def update_record(slug:str,record_id:int,body:dict,user=Depends(current_user)):
             if slug=="fees": protect_legacy_fee(con,row,record_id)
             check_timetable(con,m,row,record_id)
             check_academic(con,m,row,record_id)
+            check_extension(con,slug,row,record_id)
             cur=con.execute(f'UPDATE {m.slug} SET '+','.join(k+'=?' for k in row)+' WHERE id=?',(*row.values(),record_id))
             if not cur.rowcount: raise HTTPException(404,'Record not found')
             if slug=='terms':sync_years(con)
@@ -151,6 +156,7 @@ def update_record(slug:str,record_id:int,body:dict,user=Depends(current_user)):
 @router.delete('/records/{slug}/{record_id}')
 def delete_record(slug:str,record_id:int,user=Depends(current_user)):
     m=get_module(slug); require(user,slug,True)
+    if slug in RETAIN_HISTORY:raise HTTPException(405,'Historical records cannot be deleted; correct the record instead')
     try:
         with connect() as con:
             con.execute('BEGIN IMMEDIATE')

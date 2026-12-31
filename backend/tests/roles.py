@@ -22,10 +22,10 @@ class RoleTests(unittest.TestCase):
         status,_=smoke.SchoolTest.call('/auth/login','POST',{'username':'teacher','password':'tayob','portal':'unknown'})
         self.assertEqual(status,422)
     def test_catalog_permissions(self):
-        expected={'admin':10,'headteacher':9,'teacher':7,'bursar':3,'student':8,'parent':8}
+        expected={'admin':27,'headteacher':25,'teacher':11,'bursar':5,'student':12,'parent':12}
         for role,count in expected.items():
             code,modules=self.call(role,'/modules');self.assertEqual(code,200);self.assertEqual(len(modules),count)
-            if role in ('student','parent'):self.assertTrue(all(not m['can_write'] for m in modules))
+            if role in ('student','parent'):self.assertEqual({m['slug'] for m in modules if m['can_write']},{'assignment_submissions'} if role=='student' else set())
             if role!='admin':self.assertNotIn('accounts',{m['slug'] for m in modules})
     def test_teacher_class_scope(self):
         _,students=self.call('teacher','/records/students')

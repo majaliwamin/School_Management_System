@@ -16,6 +16,7 @@ from .modules.finance import router as finance_router
 from .operations import router as operations_router
 from .backups import router as backup_router, backup_loop
 from .storage import backend_name
+from .modules.insights import router as insights_router
 
 @asynccontextmanager
 async def lifespan(app):
@@ -28,7 +29,7 @@ async def lifespan(app):
         task.cancel()
         with suppress(asyncio.CancelledError):await task
 
-app=FastAPI(title=SCHOOL_NAME+' — School Management System',version='0.7.4',lifespan=lifespan)
+app=FastAPI(title=SCHOOL_NAME+' — School Management System',version='0.8.0',lifespan=lifespan)
 origins=[s.strip() for s in os.environ.get('SMS_CORS_ORIGINS','').split(',') if s.strip()]
 @app.middleware('http')
 async def protect_api_cache(request,call_next):
@@ -60,4 +61,5 @@ app.include_router(examinations_router)
 app.include_router(finance_router)
 app.include_router(operations_router)
 app.include_router(backup_router)
+app.include_router(insights_router)
 app.mount('/',StaticFiles(directory=Path(__file__).parent/'static',html=True),name='web')
