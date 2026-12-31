@@ -12,7 +12,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   for(const width of [1440,390,320]){
    await page.setViewportSize({width,height:844});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'School services page overflows');
-   assert.equal(await page.locator('.service-link').count(),17);
+   assert.equal(await page.locator('.service-link').count(),27);
   }
   await page.setViewportSize({width:1440,height:900});
   await page.locator('[data-go="dormitories"]').click();
@@ -26,6 +26,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await nav.getByRole('button',{name:'Performance analytics',exact:true}).click();
   await page.getByRole('heading',{name:'Performance analytics',exact:true}).waitFor();
   assert.deepEqual(errors,[]);
-  console.log('PASS: services navigation, 17 modules, 320/390/1440px layout, dormitory editor, workload and analytics.');
+  console.log('PASS: services navigation, 27 module links, 320/390/1440px layout, dormitory editor, workload and analytics.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

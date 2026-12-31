@@ -73,5 +73,54 @@ def change_password(data: PasswordChange,user=Depends(current_user)):
         new=password_hash(data.new_password)
         con.execute('UPDATE users SET password_hash=? WHERE id=?',(new,user['id']))
         con.execute('DELETE FROM sessions WHERE user_id=?',(user['id'],))
+        con.execute('DELETE FROM recovery_codes WHERE user_id=?',(user['id'],))
         con.execute('INSERT INTO audit_log(actor,action,module,record_id) VALUES(?,?,?,?)',(user['username'],'password_change','accounts',user['id']))
+    return {'ok':True}
+
+class RecoveryIssue(BaseModel):
+    account_id:int=Field(gt=0)
+    current_password:str=Field(max_length=300)
+
+@router.post('/recovery/issue')
+def issue_recovery(data:RecoveryIssue,user=Depends(current_user)):
+    if user['role']!='admin':raise HTTPException(403,'Administrator access required')
+    with connect() as con:
+        con.execute('BEGIN IMMEDIATE')
+        admin=con.execute('SELECT password_hash FROM users WHERE id=?',(user['id'],)).fetchone()
+        if not hmac.compare_digest(password_hash(data.current_password,admin['password_hash'].split(':')[0]),admin['password_hash']):
+            raise HTTPException(403,'Current password is incorrect')
+        target=con.execute('SELECT id,username,role,active FROM users WHERE id=?',(data.account_id,)).fetchone()
+        if not target or not target['active']:raise HTTPException(404,'Active account not found')
+        if target['role']=='admin':raise HTTPException(422,'Administrator recovery requires the existing administrator reset or secure hosting recovery')
+        code=secrets.token_urlsafe(32)
+        con.execute('DELETE FROM recovery_codes WHERE user_id=? OR expires<=?',(target['id'],int(time.time())))
+        con.execute('INSERT INTO recovery_codes(user_id,code_hash,expires) VALUES(?,?,?)',(target['id'],hashlib.sha256(code.encode()).hexdigest(),int(time.time())+900))
+        con.execute('INSERT INTO audit_log(actor,action,module,record_id) VALUES(?,?,?,?)',(user['username'],'recovery_issue','accounts',target['id']))
+        return {'code':code,'username':target['username'],'expires_minutes':15}
+
+class RecoveryRedeem(BaseModel):
+    username:str=Field(max_length=100)
+    code:str=Field(min_length=20,max_length=100)
+    new_password:str=Field(max_length=300)
+
+@router.post('/recovery/redeem')
+def redeem_recovery(data:RecoveryRedeem,request:Request):
+    validate_password(data.new_password,data.username)
+    keys=login_keys('recovery:'+data.username,request.client.host if request.client else 'unknown')
+    error=None
+    with connect() as con:
+        con.execute('BEGIN IMMEDIATE')
+        retry=throttle_check(con,keys)
+        if retry:error=HTTPException(429,'Try again later',headers={'Retry-After':str(retry)})
+        else:
+            row=con.execute('SELECT u.id,u.username FROM recovery_codes c JOIN users u ON u.id=c.user_id WHERE c.code_hash=? AND c.expires>? AND u.username=? AND u.active=1 AND u.role!=?',(hashlib.sha256(data.code.encode()).hexdigest(),int(time.time()),data.username,'admin')).fetchone()
+            if not row:
+                throttle_fail(con,keys);error=HTTPException(400,'Invalid or expired recovery code')
+            else:
+                con.execute('UPDATE users SET password_hash=? WHERE id=?',(password_hash(data.new_password),row['id']))
+                con.execute('DELETE FROM recovery_codes WHERE user_id=?',(row['id'],))
+                con.execute('DELETE FROM sessions WHERE user_id=?',(row['id'],))
+                throttle_clear(con,keys)
+                con.execute('INSERT INTO audit_log(actor,action,module,record_id) VALUES(?,?,?,?)',(row['username'],'recovery_redeem','accounts',row['id']))
+    if error:raise error
     return {'ok':True}

@@ -1,13 +1,13 @@
 function servicePage(){
  const groups=[
-  ['Teaching',['teacher_assignments','substitutions','learning_tasks','assignment_submissions']],
-  ['Learners and boarding',['learner_events','dormitories','boarding','boarding_roll','leave_register','visitors']],
-  ['School communication',['school_events','notices']],
+  ['Teaching',['teacher_assignments','substitutions','generator','exam_preparation','learning_tasks','assignment_submissions','staff_attendance']],
+  ['Learners and boarding',['admissions','discipline','learner_events','dormitories','boarding','boarding_roll','leave_register','visitors']],
+  ['School communication',['school_events','notices','guardian_contacts','notification_queue']],
   ['Resources',['library_copies','library_loans','assets']],
-  ['Finance planning',['budget_lines','payroll_plans']]
+  ['Finance planning',['budget_lines','payroll_plans','payroll_disbursements','bank_entries','reconciliation']]
  ];
  $('content').innerHTML='<div class="page-heading"><h1>School services</h1></div><div class="service-groups">'+groups.map(([label,slugs])=>{
-  const visible=slugs.map(slug=>modules.find(m=>m.slug===slug)).filter(Boolean);
+  const visible=slugs.map(slug=>navModules().find(m=>m.slug===slug)).filter(Boolean);
   if(!visible.length)return '';
   return '<section class="panel"><div class="panel-heading"><h2>'+esc(label)+'</h2></div><div class="service-links">'+visible.map(m=>'<button class="service-link" data-go="'+esc(m.slug)+'">'+icon(m.icon)+'<span>'+esc(m.label)+'</span><span aria-hidden="true">›</span></button>').join('')+'</div></section>';
  }).join('')+'</div>';

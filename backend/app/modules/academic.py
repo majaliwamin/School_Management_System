@@ -19,11 +19,19 @@ class Mark(BaseModel):
     note: str = Field(default='', max_length=250)
 
 
+class ExpectedMark(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    student_id: int = Field(gt=0, strict=True)
+    status: str | None = None
+    note: str = Field(default="", max_length=250)
+
+
 class Register(BaseModel):
     model_config = ConfigDict(extra='forbid')
     class_id: int = Field(gt=0, strict=True)
     date: date
     records: list[Mark] = Field(min_length=1, max_length=1000)
+    expected: list[ExpectedMark] | None = Field(default=None,max_length=1000)
 
 
 def register_rows(con, class_id, day):
@@ -59,6 +67,17 @@ def save_register(body: Register, user=Depends(current_user)):
             raise HTTPException(422, 'Every student must be active and belong to this class')
         if any(r.status not in STATUSES for r in body.records):
             raise HTTPException(422, 'Invalid attendance status')
+        if body.expected is not None:
+            baseline={r.student_id:r for r in body.expected}
+            if set(baseline)!=set(ids) or len(baseline)!=len(body.expected):
+                raise HTTPException(422,'Offline draft must include the original state of each changed mark')
+            current={r['student_id']:r for r in register_rows(con,body.class_id,day)}
+            for mark in body.records:
+                old=baseline[mark.student_id]; now=current[mark.student_id]
+                # A retried, already-applied change is idempotent; competing edits are not overwritten.
+                pair=(now['status'],now['note'] or '')
+                if pair!=(old.status,old.note) and pair!=(mark.status,mark.note.strip()):
+                    raise HTTPException(409,'Attendance changed since the draft was saved. Review the current register before editing.')
         for mark in body.records:
             existing = con.execute('SELECT id,status,note FROM attendance WHERE student_id=? AND date=?',
                                    (mark.student_id, day)).fetchone()

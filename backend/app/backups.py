@@ -26,6 +26,8 @@ TABLES=('app_meta','users','terms','subjects','classes','students','staff','atte
         'school_fee_templates','promotions','fee_form_history')
 LEGACY_TABLES=TABLES
 TABLES=TABLES+tuple(m.slug for m in MODULES if m.slug not in TABLES)
+V08_TABLES=tuple(t for t in TABLES if t not in {'admissions','staff_attendance','discipline','exam_preparation','bank_entries','payroll_disbursements','guardian_contacts','notification_queue'})
+TABLES=TABLES+('notification_dispatches',)
 MAGIC=b'SMSRECOVERY1\n'
 MAX_BYTES=50*1024*1024
 
@@ -42,7 +44,7 @@ def decrypt(blob,passphrase):
     raw=blob[len(MAGIC):]
     try:data=json.loads(Fernet(key_for(passphrase,raw[:16])).decrypt(raw[16:]))
     except (InvalidToken,ValueError):raise ValueError('Recovery file is damaged or the passphrase is incorrect') from None
-    if data.get('format')!=1 or set(data.get('tables',{})) not in (set(TABLES),set(LEGACY_TABLES)):
+    if data.get('format')!=1 or set(data.get('tables',{})) not in (set(TABLES),set(LEGACY_TABLES),set(V08_TABLES)):
         raise ValueError('Unsupported recovery schema')
     return data
 

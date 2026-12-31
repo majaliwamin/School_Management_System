@@ -92,3 +92,41 @@ def check_extension(con,slug,row,ident=0):
         for k in ('gross','deductions'):row[k]=minor(row[k])/100
         if row['deductions']>row['gross']:invalid('Deductions cannot exceed gross pay')
         if not row['month'].endswith('-01'):invalid('Use the first day of the payroll month')
+
+    if slug=='admissions' and ident:
+        if exists("SELECT 1 FROM learner_events WHERE note=?",('Admission application #'+str(ident),)):
+            conflict('This application has already been enrolled')
+    if slug=='discipline' and row['review_date']<row['date']:invalid('Review date cannot precede incident')
+    if slug=='staff_attendance' and row['date']>date.today().isoformat():invalid('Staff attendance cannot be recorded for a future date')
+    if slug=='bank_entries':
+        row['amount']=minor(row['amount'],positive=True)/100
+        if row['ledger_id']:
+            table='finance_payments' if row['direction']=='Credit' else 'finance_expenses'
+            entry=exists(f"SELECT amount_minor,method,reference,void_date FROM {table} WHERE id=?",(row['ledger_id'],))
+            if not entry or entry['void_date'] or entry['method'] not in ('Bank transfer','Cheque'):
+                invalid('Select a posted bank or cheque transaction')
+            if entry['amount_minor']!=minor(row['amount']) or entry['reference'].strip().casefold()!=row['reference'].strip().casefold():
+                conflict('Statement amount and reference must match the ledger')
+            if exists("SELECT 1 FROM bank_entries WHERE id!=? AND direction=? AND ledger_id=?",(ident,row['direction'],row['ledger_id'])):
+                conflict('Ledger transaction is already reconciled')
+    if slug=='payroll_disbursements':
+        if ident:conflict('Posted payroll settlements cannot be edited')
+        plan=exists("SELECT gross,deductions,month FROM payroll_plans WHERE id=?",(row['plan_id'],))
+        if not plan or minor(row['amount'])!=minor(plan['gross'])-minor(plan['deductions']):
+            invalid('Settlement must equal the planned net salary')
+        if row['date']<plan['month'] or row['date']>date.today().isoformat():invalid('Invalid settlement date')
+        row['amount']=minor(row['amount'])/100
+    if slug=='payroll_plans' and ident and exists("SELECT 1 FROM payroll_disbursements WHERE plan_id=?",(ident,)):
+        conflict('Settled payroll plans are locked')
+    if slug=='guardian_contacts':
+        import re
+        if not re.fullmatch(r'\+[1-9][0-9]{7,14}',row['phone']):invalid('Enter an international E.164 phone number')
+    if slug=='notification_queue':
+        if ident and exists('SELECT 1 FROM notification_dispatches WHERE draft_id=?',(ident,)):conflict('A dispatched message is locked')
+        contact=exists('SELECT consent FROM guardian_contacts WHERE id=?',(row['contact_id'],))
+        if row['status']=='Draft' and (not contact or contact['consent']!='Granted'):invalid('Verified guardian consent is required')
+
+    if slug=='learner_events':
+        old=exists("SELECT note FROM learner_events WHERE id=?",(ident,)) if ident else None
+        if row['note'].startswith('Admission application #') or (old and old['note'].startswith('Admission application #')):
+            conflict('System admission history cannot be altered')

@@ -105,5 +105,34 @@ MODULES = (
   field('staff_id','Staff member','relation',relation='staff'),field('month','Pay period (first day)','date'),
   field('gross','Gross amount (MWK)','number',minimum=0),field('deductions','Deductions (MWK)','number',minimum=0),),('staff_id','month')),
 
+ Module('admissions','Admissions applications','application','students',(
+  field('application_no','Application number'),field('first_name','First name'),field('last_name','Last name'),
+  field('class_id','Requested form','relation',relation='classes'),field('guardian','Guardian'),field('phone','Guardian contact',required=False),
+  field('status','Decision','select',options=['Pending','Approved','Declined']),),('application_no',)),
+ Module('staff_attendance','Staff attendance','staff attendance record','attendance',(
+  field('staff_id','Staff member','relation',relation='staff'),field('date','Date','date'),
+  field('status','Status','select',options=['Present','Absent','Late','Leave','Excused']),field('note','Note',required=False),),('staff_id','date')),
+ Module('discipline','Pastoral and disciplinary follow-up','follow-up','students',(
+  field('student_id','Learner','relation',relation='students'),field('date','Date','date'),
+  field('incident','Concern / incident'),field('response','Support / action'),field('review_date','Review date','date'),
+  field('status','Status','select',options=['Open','Resolved']),),()),
+ Module('exam_preparation','Examination preparation','revision plan','exams',(
+  field('class_id','Form','relation',relation='classes'),field('subject_id','Subject','relation',relation='subjects'),
+  field('qualification','Preparation for','select',options=['JCE','MSCE','School examination']),
+  field('topic','Topic'),field('date','Target date','date'),field('status','Progress','select',options=['Planned','In progress','Completed']),),()),
+ Module('bank_entries','Bank statement entries','statement entry','fees',(
+  field('reference','Statement reference'),field('date','Statement date','date'),
+  field('direction','Direction','select',options=['Credit','Debit']),field('amount','Amount (MWK)','number',minimum=0.01),
+  field('ledger_id','Receipt or expense ID (optional)','integer',required=False,minimum=1),field('note','Memo',required=False),),('reference','direction')),
+ Module('payroll_disbursements','Payroll settlements','payroll settlement','fees',(
+  field('plan_id','Salary plan','relation',relation='payroll_plans'),field('date','Payment date','date'),
+  field('reference','Payment reference'),field('amount','Net paid (MWK)','number',minimum=0),),('plan_id',)),
+ Module('guardian_contacts','Guardian contact consent','contact','students',(
+  field('student_id','Learner','relation',relation='students'),field('phone','Verified phone (+country code)'),
+  field('channel','Channel','select',options=['SMS','WhatsApp']),field('consent','Permission','select',options=['Granted','Withdrawn']),),('student_id','channel')),
+ Module('notification_queue','Parent notification drafts','message draft','class',(
+  field('contact_id','Guardian contact','relation',relation='guardian_contacts'),field('message','Message'),
+  field('status','Status','select',options=['Draft','Cancelled']),),()),
+
 )
 BY_SLUG={m.slug:m for m in MODULES}

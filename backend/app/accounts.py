@@ -87,6 +87,7 @@ def update_account(uid:int,data:Account,user=Depends(current_user)):
             # Invalidate all sessions on changes to access, identity or credential.
             if data.password or any(before[k]!=v for k,v in {'role':data.role,'status':data.status,'username':data.username,'class_ids':sorted(set(data.class_ids)),'student_ids':sorted(set(data.student_ids))}.items()):
                 con.execute('DELETE FROM sessions WHERE user_id=?',(uid,))
+                con.execute('DELETE FROM recovery_codes WHERE user_id=?',(uid,))
             audit(con,user,'update',uid);return record(con,uid)
     except sqlite3.IntegrityError: raise HTTPException(409,'Username already exists or assignment is invalid')
 

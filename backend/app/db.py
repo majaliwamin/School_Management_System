@@ -41,6 +41,8 @@ def init_db(schema_only=False):
         con.execute('CREATE TABLE IF NOT EXISTS user_class_links(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE RESTRICT, PRIMARY KEY(user_id,class_id))')
         con.execute('CREATE TABLE IF NOT EXISTS user_student_links(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE RESTRICT, PRIMARY KEY(user_id,student_id))')
         con.execute('CREATE TABLE IF NOT EXISTS login_attempts(attempt_key TEXT PRIMARY KEY, failures INTEGER NOT NULL, until_at INTEGER NOT NULL)')
+        con.execute('CREATE TABLE IF NOT EXISTS recovery_codes(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,code_hash TEXT NOT NULL UNIQUE,expires INTEGER NOT NULL)')
+        con.execute("CREATE TABLE IF NOT EXISTS notification_dispatches(draft_id INTEGER PRIMARY KEY REFERENCES notification_queue(id) ON DELETE RESTRICT,state TEXT NOT NULL,provider_status TEXT NOT NULL,provider_sid TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         if schema_only:
             init_examinations(con,False)
             init_finance(con,migrate=False)

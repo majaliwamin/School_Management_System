@@ -1,0 +1,6 @@
+const form=document.getElementById('applicationForm'),statusText=document.getElementById('admissionsStatus');
+(async()=>{
+ try{const r=await fetch('/api/production/admissions/public'),d=await r.json();if(!r.ok||!d.enabled){statusText.textContent='Online applications are not currently open.';return;}for(const f of d.forms){const opt=document.createElement('option');opt.value=f.id;opt.textContent=f.name;form.elements.class_id.append(opt)}statusText.textContent='Complete this form for review by school management.';form.classList.remove('hidden')}
+ catch{statusText.textContent='The admissions server is unavailable. Try again later.'}
+})();
+form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button');button.disabled=true;try{const data=Object.fromEntries(new FormData(form));data.class_id=Number(data.class_id);data.consent=form.elements.consent.checked;const r=await fetch('/api/production/admissions/public',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}),d=await r.json();if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:'Check your application details.');statusText.textContent='Application received. Keep your reference: '+d.application_no;form.reset();form.classList.add('hidden')}catch(err){statusText.textContent=err.message}finally{button.disabled=false}};

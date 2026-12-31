@@ -20,7 +20,8 @@ WRITE={
 READ={role:set(value) for role,value in READ.items()}
 WRITE={role:set(value) for role,value in WRITE.items()}
 EXTENSIONS={'teacher_assignments','substitutions','learner_events','dormitories','boarding','boarding_roll','leave_register','visitors','school_events','notices','learning_tasks','library_copies','library_loans','assets'}
-FINANCE_EXTENSIONS={'budget_lines','payroll_plans'}
+EXTENSIONS.update({'admissions','staff_attendance','discipline','exam_preparation','guardian_contacts','notification_queue'})
+FINANCE_EXTENSIONS={'budget_lines','payroll_plans','bank_entries','payroll_disbursements'}
 SHARED_CONTENT={'school_events','notices','learning_tasks'}
 for role in ('admin','headteacher'):
     READ[role]|=EXTENSIONS
@@ -36,7 +37,8 @@ READ['headteacher'].add('assignment_submissions')
 WRITE['student'].add('assignment_submissions')
 # Bursar retains financial scope without access to staff personal records.
 READ['bursar'].update({'budget_lines','terms'})
-WRITE['bursar'].add('budget_lines')
+WRITE['bursar'].update({'budget_lines','bank_entries'})
+READ['bursar'].add('bank_entries')
 
 def require(user, slug, write=False):
     # Scoped staff names are necessary to resolve timetable references; no staff record details.

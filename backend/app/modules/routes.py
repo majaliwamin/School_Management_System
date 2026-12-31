@@ -13,7 +13,7 @@ from .finance_store import minor, protect_legacy_fee, linked_money, mwk
 from ..permissions import READ, WRITE, require, scope, check_row, check_write_scope, public_record
 from ..accounts import metadata as account_metadata
 
-RETAIN_HISTORY={'learner_events','boarding_roll','leave_register','visitors','library_loans','assignment_submissions'}
+RETAIN_HISTORY={'learner_events','boarding_roll','leave_register','visitors','library_loans','assignment_submissions','admissions','discipline','staff_attendance','bank_entries','payroll_disbursements','notification_queue'}
 
 router=APIRouter(prefix='/api',tags=['School modules'],dependencies=[Depends(current_user)])
 

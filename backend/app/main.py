@@ -17,6 +17,8 @@ from .operations import router as operations_router
 from .backups import router as backup_router, backup_loop
 from .storage import backend_name
 from .modules.insights import router as insights_router
+from .modules.production import router as production_router
+from .modules.messaging import router as messaging_router
 
 @asynccontextmanager
 async def lifespan(app):
@@ -29,14 +31,14 @@ async def lifespan(app):
         task.cancel()
         with suppress(asyncio.CancelledError):await task
 
-app=FastAPI(title=SCHOOL_NAME+' — School Management System',version='0.8.0',lifespan=lifespan)
+app=FastAPI(title=SCHOOL_NAME+' — School Management System',version='0.9.0',lifespan=lifespan)
 origins=[s.strip() for s in os.environ.get('SMS_CORS_ORIGINS','').split(',') if s.strip()]
 @app.middleware('http')
 async def protect_api_cache(request,call_next):
     response=await call_next(request)
     if request.url.path.startswith('/api/'):
         response.headers['Cache-Control']='no-store'
-    elif request.url.path in ('/','/index.html'):
+    elif request.url.path in ('/','/index.html','/sw.js','/manifest.webmanifest'):
         response.headers['Cache-Control']='no-cache, must-revalidate'
     response.headers['X-Content-Type-Options']='nosniff'
     response.headers['Referrer-Policy']='same-origin'
@@ -62,4 +64,6 @@ app.include_router(finance_router)
 app.include_router(operations_router)
 app.include_router(backup_router)
 app.include_router(insights_router)
+app.include_router(production_router)
+app.include_router(messaging_router)
 app.mount('/',StaticFiles(directory=Path(__file__).parent/'static',html=True),name='web')
