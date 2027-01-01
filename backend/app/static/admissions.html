@@ -1,1 +1,72 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>School admissions</title><link rel="stylesheet" href="/styles.css?v=0.9.0"><script src="/admissions.js?v=0.9.0" defer></script></head><body><main class="login-screen"><section class="login-card"><img src="/assets/icon-192.png" width="80" height="80" alt="School crest"><h1>School admissions</h1><p>Abubaker Tayob Girls Islamic Education Center</p><p id="admissionsStatus" role="status">Checking whether applications are open…</p><form id="applicationForm" class="hidden"><label>Learner first name<input name="first_name" maxlength="100" required></label><label>Learner last name<input name="last_name" maxlength="100" required></label><label>Requested form<select name="class_id" required></select></label><label>Parent or guardian name<input name="guardian" maxlength="100" required></label><label>Guardian telephone (international format)<input name="phone" type="tel" placeholder="+265…" required maxlength="16"></label><label><input type="checkbox" name="consent" required> I am the parent/guardian or authorized applicant and consent to the school using these details to review this application.</label><button class="primary" type="submit">Submit application</button></form><a href="/" class="text-link">School portal</a></section></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#143f34">
+<title>Admission application | Abubaker Tayob Girls Islamic Education Center</title>
+<link rel="icon" href="/assets/school-logo.png?v=0.5.2" type="image/png">
+<link rel="stylesheet" href="/styles.css?v=0.9.2">
+<script src="/admissions.js?v=0.9.2" defer></script>
+</head>
+<body class="admission-page">
+<header class="admission-header">
+  <div class="admission-header-inner">
+    <a class="admission-identity" href="/" aria-label="Return to school portal">
+      <img src="/assets/school-logo.png?v=0.5.2" alt="School crest" width="64" height="64">
+      <div><strong>Abubaker Tayob Girls Islamic Education Center</strong><small>Salima, Malawi</small></div>
+    </a>
+    <a class="admission-back" href="/">School portal</a>
+  </div>
+</header>
+<main class="admission-main">
+  <div class="admission-heading"><h1>Admission application</h1><p>Apply for admission to Forms 1–4.</p></div>
+  <div id="admissionsStatus" class="admission-status" role="status">Checking application availability…</div>
+  <form id="applicationForm" class="admission-form hidden" method="post" action="/api/production/admissions/public" autocomplete="off">
+    <div class="admission-required">Fields marked * are required.</div>
+    <fieldset class="admission-section">
+      <legend>Learner information</legend>
+      <div class="admission-grid">
+        <label>First name *<input name="first_name" maxlength="100" required></label>
+        <label>Last name / surname *<input name="last_name" maxlength="100" required></label>
+        <label>Date of birth *<input name="date_of_birth" type="date" min="1900-01-01" required></label>
+        <label>District of residence<input name="district" maxlength="100" placeholder="e.g. Salima"></label>
+      </div>
+    </fieldset>
+    <fieldset class="admission-section">
+      <legend>Academic information</legend>
+      <div class="admission-grid">
+        <label>Requested form *<select name="class_id" required><option value="">Select form</option></select></label>
+        <label>Admission year *<select name="academic_year" required><option value="">Select year</option></select></label>
+        <label class="admission-wide">Previous school<input name="previous_school" maxlength="150"></label>
+      </div>
+    </fieldset>
+    <fieldset class="admission-section">
+      <legend>Parent or guardian</legend>
+      <div class="admission-grid">
+        <label>Full name *<input name="guardian" maxlength="100" required></label>
+        <label>Relationship to learner *<select name="guardian_relationship" required><option value="">Select relationship</option><option>Mother</option><option>Father</option><option>Guardian</option><option>Other authorized applicant</option></select></label>
+        <label>Telephone number *<input name="phone" type="tel" placeholder="+265…" minlength="9" maxlength="16" required><small>Include the country code, without spaces.</small></label>
+        <label>Email address (optional)<input name="guardian_email" type="email" maxlength="150"></label>
+      </div>
+    </fieldset>
+    <fieldset class="admission-section declaration">
+      <legend>Declaration</legend>
+      <label class="admission-consent"><input type="checkbox" name="consent" required><span>I am the parent, guardian or authorized applicant. I confirm the details are accurate and authorize the school to use them to review this admission application. *</span></label>
+      <p class="admission-note">Submitting this form does not guarantee admission. The school will review applications and contact the parent or guardian.</p>
+    </fieldset>
+    <p class="error admission-error" id="applicationError" role="alert"></p>
+    <div class="admission-actions">
+      <button type="button" id="printApplication" class="secondary">Print form</button>
+      <button class="primary" id="submitApplication" type="submit">Submit application</button>
+    </div>
+  </form>
+  <section id="applicationReceipt" class="admission-receipt hidden" aria-labelledby="receiptTitle" tabindex="-1">
+    <h2 id="receiptTitle">Application received</h2><p id="receiptMessage"></p>
+    <div class="admission-reference"><small>Application reference</small><strong id="referenceNo"></strong></div>
+    <p id="receiptInstructions"></p>
+    <div class="admission-actions"><button id="printReceipt" class="secondary" type="button">Print receipt</button><button class="primary" type="button" id="newApplication">New application</button></div>
+  </section>
+  <noscript><p class="error">JavaScript is required to check admission availability and submit the form.</p></noscript>
+</main>
+</body></html>

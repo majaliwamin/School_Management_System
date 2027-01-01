@@ -108,7 +108,13 @@ MODULES = (
  Module('admissions','Admissions applications','application','students',(
   field('application_no','Application number'),field('first_name','First name'),field('last_name','Last name'),
   field('class_id','Requested form','relation',relation='classes'),field('guardian','Guardian'),field('phone','Guardian contact',required=False),
-  field('status','Decision','select',options=['Pending','Approved','Declined']),),('application_no',)),
+  field('status','Decision','select',options=['Pending','Approved','Declined']),
+  field('date_of_birth','Date of birth','date',required=False),
+  field('academic_year','Admission year',required=False),
+  field('previous_school','Previous school',required=False),
+  field('guardian_relationship','Guardian relationship','select',options=['Mother','Father','Guardian','Other authorized applicant'],required=False),
+  field('guardian_email','Guardian email','email',required=False),
+  field('district','District of residence',required=False),),('application_no',)),
  Module('staff_attendance','Staff attendance','staff attendance record','attendance',(
   field('staff_id','Staff member','relation',relation='staff'),field('date','Date','date'),
   field('status','Status','select',options=['Present','Absent','Late','Leave','Excused']),field('note','Note',required=False),),('staff_id','date')),

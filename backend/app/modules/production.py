@@ -3,6 +3,9 @@ import hashlib
 import json
 import random
 import sqlite3
+import os
+from datetime import date
+from typing import Literal
 from collections import Counter
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -164,16 +167,27 @@ class PublicApplication(BaseModel):
     class_id:int=Field(gt=0)
     guardian:str=Field(min_length=1,max_length=100)
     phone:str=Field(min_length=8,max_length=16)
+    # Nullable defaults retain compatibility with old submissions while the
+    # public endpoint checks the expanded application after the access guard.
+    date_of_birth:str=Field(default='',max_length=10)
+    academic_year:str=Field(default='',max_length=4)
+    previous_school:str=Field(default='',max_length=150)
+    guardian_relationship:Literal['Mother','Father','Guardian','Other authorized applicant']|None=None
+    guardian_email:str=Field(default='',max_length=150)
+    district:str=Field(default='',max_length=100)
     consent:bool
 
 def public_admissions_enabled():
-    import os
     return os.environ.get('SMS_DEMO_MODE','1')!='1' and os.environ.get('SMS_PUBLIC_ADMISSIONS','0')=='1'
 
 @router.get('/admissions/public')
 def public_forms():
-    if not public_admissions_enabled():return {'enabled':False,'forms':[]}
-    with connect() as con:return {'enabled':True,'forms':[dict(r) for r in con.execute("SELECT id,name FROM classes WHERE level='Secondary' ORDER BY name")]}
+    enabled=public_admissions_enabled()
+    preview=os.environ.get('SMS_DEMO_MODE','1')=='1'
+    if not enabled and not preview:return {'enabled':False,'forms':[],'preview':False}
+    with connect() as con:
+        return {'enabled':enabled,'preview':preview,'forms':[dict(r) for r in con.execute("SELECT id,name FROM classes WHERE level='Secondary' ORDER BY name")],
+                'today':today()}
 
 from fastapi import Request
 @router.post('/admissions/public',status_code=201)
@@ -182,12 +196,22 @@ def public_apply(body:PublicApplication,request:Request):
     from ..security import login_keys,throttle_check,throttle_fail
     if not public_admissions_enabled():raise HTTPException(403,'Online applications are not currently open')
     if not body.consent or not all(x.strip() for x in (body.first_name,body.last_name,body.guardian)) or not re.fullmatch(r'\+[1-9][0-9]{7,14}',body.phone):raise HTTPException(422,'Valid details and consent are required')
+    try:
+        dob=date.fromisoformat(body.date_of_birth)
+        current=date.fromisoformat(today())
+        if not date(1900,1,1)<=dob<current:raise ValueError
+    except ValueError:raise HTTPException(422,'Enter a valid date of birth in the past')
+    if not re.fullmatch(r'20[0-9]{2}',body.academic_year) or not current.year-1<=int(body.academic_year)<=current.year+2:
+        raise HTTPException(422,'Select a valid admission year')
+    if not body.guardian_relationship:raise HTTPException(422,'Select the guardian relationship')
+    if body.guardian_email and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',body.guardian_email.strip()):
+        raise HTTPException(422,'Enter a valid guardian email address')
     keys=login_keys('public-admissions','admissions:'+(request.client.host if request.client else 'unknown'))
     with connect() as con:
         con.execute('BEGIN IMMEDIATE')
         if throttle_check(con,keys):raise HTTPException(429,'Please try again later')
         if not con.execute("SELECT 1 FROM classes WHERE id=? AND level='Secondary'",(body.class_id,)).fetchone():raise HTTPException(422,'Select an available form')
         number='APP-'+secrets.token_hex(8).upper()
-        aid=con.execute("INSERT INTO admissions(application_no,first_name,last_name,class_id,guardian,phone,status) VALUES(?,?,?,?,?,?,?)",(number,body.first_name.strip(),body.last_name.strip(),body.class_id,body.guardian.strip(),body.phone,'Pending')).lastrowid
+        aid=con.execute("INSERT INTO admissions(application_no,first_name,last_name,class_id,guardian,phone,status,date_of_birth,academic_year,previous_school,guardian_relationship,guardian_email,district) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",(number,body.first_name.strip(),body.last_name.strip(),body.class_id,body.guardian.strip(),body.phone,'Pending',dob.isoformat(),body.academic_year,body.previous_school.strip() or None,body.guardian_relationship,body.guardian_email.strip() or None,body.district.strip() or None)).lastrowid
         throttle_fail(con,keys);audit(con,{'username':'public-admissions'},'submit','admissions',aid)
         return {'application_no':number}

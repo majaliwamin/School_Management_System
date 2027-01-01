@@ -78,8 +78,9 @@ class PgConnection:
                 return Cursor(self.raw.execute('SELECT pg_advisory_xact_lock(%s)',(WRITE_LOCK,)))
             if sql.strip().upper()=='BEGIN':
                 return Cursor(self.raw.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ'))
-            if sql.strip().upper()=='PRAGMA TABLE_INFO(USERS)':
-                return Cursor(self.raw.execute("SELECT column_name AS name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='users'"))
+            if sql.strip().upper() in ('PRAGMA TABLE_INFO(USERS)','PRAGMA TABLE_INFO(ADMISSIONS)'):
+                table=sql.strip().split('(')[1].rstrip(')').lower()
+                return Cursor(self.raw.execute("SELECT column_name AS name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=%s",(table,)))
             converted,generated=postgres_sql(sql)
             return Cursor(self.raw.execute(converted,tuple(params)),generated)
         except self.driver.IntegrityError as e:
