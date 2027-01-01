@@ -14,7 +14,7 @@ router=APIRouter(prefix='/api/records/accounts',tags=['Accounts'])
 ACCOUNT_MODULE=Module('accounts','User accounts','user account','staff',(
  field('username','Username'),
  field('role','Role','select',options=list(ROLES)),
- field('status','Status','select',options=['Active','Inactive']),
+ field('status','Status','select',options=['Active','Inactive','Pending approval']),
  field('class_ids','Assigned classes (teacher)','multirelation',required=False,relation='classes'),
  field('student_ids','Linked learners (student / parent)','multirelation',required=False,relation='students'),
  field('password','Password (new or reset)','password',required=False),
@@ -32,7 +32,7 @@ class Account(BaseModel):
 
 def validate(data,creating=False):
     if not re.fullmatch(r'[a-zA-Z0-9_.-]{3,60}',data.username): raise HTTPException(422,'Invalid username')
-    if data.role not in ROLES or data.status not in ('Active','Inactive'): raise HTTPException(422,'Invalid role or status')
+    if data.role not in ROLES or data.status not in ('Active','Inactive'): raise HTTPException(422,'Choose a valid role and Active or Inactive status to resolve an account request.')
     if creating or data.password: validate_password(data.password,data.username)
     if data.role=='teacher':
         if not data.class_ids or data.student_ids: raise HTTPException(422,'Teacher requires assigned classes only')
@@ -45,7 +45,11 @@ def validate(data,creating=False):
 def record(con,uid):
     row=con.execute('SELECT id,username,role,active FROM users WHERE id=?',(uid,)).fetchone()
     if not row: raise HTTPException(404,'Account not found')
-    return {'id':row['id'],'username':row['username'],'role':row['role'],'status':'Active' if row['active'] else 'Inactive','class_ids':[r[0] for r in con.execute('SELECT class_id FROM user_class_links WHERE user_id=? ORDER BY class_id',(uid,))],'student_ids':[r[0] for r in con.execute('SELECT student_id FROM user_student_links WHERE user_id=? ORDER BY student_id',(uid,))]}
+    status='Active' if row['active'] else 'Inactive'
+    if not row['active']:
+        event=con.execute("SELECT action FROM audit_log WHERE module='accounts' AND record_id=? AND action IN ('registration_request','create','update') ORDER BY id DESC LIMIT 1",(uid,)).fetchone()
+        if event and event['action']=='registration_request':status='Pending approval'
+    return {'id':row['id'],'username':row['username'],'role':row['role'],'status':status,'class_ids':[r[0] for r in con.execute('SELECT class_id FROM user_class_links WHERE user_id=? ORDER BY class_id',(uid,))],'student_ids':[r[0] for r in con.execute('SELECT student_id FROM user_student_links WHERE user_id=? ORDER BY student_id',(uid,))]}
 
 def apply_links(con,uid,data):
     con.execute('DELETE FROM user_class_links WHERE user_id=?',(uid,))

@@ -143,3 +143,55 @@
 .service-link span:last-child{color:var(--muted);font-size:22px;line-height:1}
 .service-back{margin-bottom:14px}.service-stats{margin-top:16px}.service-section{margin:14px 0}
 @media(max-width:760px){.service-groups{grid-template-columns:1fr;gap:12px}.service-link{padding:9px 10px}}
+
+
+/* School portal — a single, responsive access surface with clearly grouped actions. */
+.login-screen{background:#edf2ef;min-height:100svh;padding:32px 20px}
+.login-card{width:min(100%,880px);display:grid;grid-template-columns:0.95fr 1.05fr;align-items:stretch;padding:0;overflow:hidden;border:1px solid #d7e3dd;border-radius:24px;box-shadow:0 24px 65px #14352b18}
+.login-brand{background:linear-gradient(152deg,#103b31,#1d5c49);display:flex;flex-direction:column;justify-content:center;align-items:center;align-self:stretch;margin:0;padding:42px 30px;text-align:center;color:white;position:relative}
+.school-logo-login{width:136px;height:auto;margin:0 0 24px;filter:drop-shadow(0 6px 15px #001e2750)}
+.login-brand h1{color:#fff;font-size:28px;line-height:1.23;letter-spacing:-.6px;max-width:300px;margin:0 auto 12px}
+.login-brand [data-school-location]{color:#d2e7dc;font-size:13px;margin:0}
+.login-brand .school-system-label{color:#d2e7dc;margin:20px 0 0;font-size:13px}
+.login-content{padding:40px 42px;min-width:0;background:#fff}
+.login-intro h2{font-size:26px;letter-spacing:-.6px;margin:0 0 5px;color:#19392e}
+.login-intro p{margin:0 0 24px;font-size:14px;color:#64746c}
+.login-box{gap:12px}
+.login-box label,.registration-dialog label{font-size:13px;color:#2e453c;font-weight:650}
+.login-box #portalChoices,.login-box input,.registration-dialog input,.registration-dialog select{border-color:#cddbd3;border-radius:9px;min-height:48px;font-size:16px;padding:12px;line-height:1.4}
+.login-box .password-field input{padding-right:68px}
+.login-box .primary,.registration-dialog .primary{background:#17664e;min-height:48px;border-radius:9px;font-size:15px}
+.login-box .primary:hover,.registration-dialog .primary:hover{background:#104b39}
+.login-help{display:flex;justify-content:flex-end}
+.login-help .text-link{font-size:13px;padding:4px 0;color:#17664e}
+.login-register{margin-top:24px;padding-top:19px;border-top:1px solid #e1e9e4;text-align:center}
+.login-register p{margin:0 0 12px;color:#596c62;font-size:13px}
+.login-register .secondary{width:100%;border:1px solid #87ad9a;color:#17664e;min-height:46px;border-radius:9px;font-size:14px}
+.login-register .secondary:hover{background:#eff7f2}
+.admissions-link{display:block;text-align:center;color:#526d60;font-size:13px;font-weight:650;margin-top:20px;text-decoration:none}
+.admissions-link:hover{text-decoration:underline}
+.registration-dialog{width:min(460px,calc(100% - 24px));max-height:calc(100svh - 24px);overflow:auto;border:1px solid #d7e3dd}
+.registration-dialog form,.registration-success{display:grid;gap:13px;padding:26px}
+.registration-dialog .dialog-head{margin:0}
+.registration-dialog .dialog-head h2,.registration-success h2{color:#19392e;font-size:23px;letter-spacing:-.4px;margin:0}
+.registration-note,.registration-success p{font-size:13px;line-height:1.55;color:#596c62;margin:0 0 4px}
+.registration-dialog .error:empty{display:none}
+.registration-dialog .error{margin:0}
+.registration-dialog .text-link{justify-self:center;font-size:13px;padding:7px}
+@media(max-width:700px){
+ .login-screen{padding:14px 12px;align-items:center}
+ .login-card{grid-template-columns:minmax(0,1fr);width:min(100%,440px);border-radius:18px}
+ .login-brand{display:flex;flex-direction:row;justify-content:flex-start;text-align:left;gap:13px;padding:20px 22px}
+ .school-logo-login{width:78px;margin:0;flex-shrink:0}
+ .login-brand-copy{min-width:0}
+ .login-brand h1{font-size:19px;line-height:1.2;margin:0 0 5px;max-width:none}
+ .login-brand [data-school-location]{font-size:11px}
+ .login-brand .school-system-label{margin:6px 0 0;font-size:11px}
+ .login-content{padding:23px 22px}
+ .login-intro h2{font-size:23px}
+ .login-intro p{margin-bottom:17px}
+ .login-register{margin-top:18px;padding-top:16px}
+ .admissions-link{margin-top:16px}
+}
+@media(max-width:350px){.login-brand,.login-content{padding:16px}.school-logo-login{width:64px}.login-brand h1{font-size:17px}}
+@media(max-height:660px){.login-screen{align-items:flex-start}}

@@ -1,17 +1,34 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172c3f"><title>Abubaker Tayob Girls Islamic Education Center | School Management System</title><link rel="icon" type="image/png" href="/assets/school-logo.png?v=0.5.2"><link rel="stylesheet" href="/styles.css?v=0.9.0"><script src="/app.js?v=0.9.0" defer></script><script src="/examinations.js?v=0.9.0" defer></script><script src="/finance.js?v=0.9.0" defer></script><script src="/timetable.js?v=0.9.0" defer></script><script src="/operations.js?v=0.9.0" defer></script><script src="/services.js?v=0.9.0" defer></script><link rel="manifest" href="/manifest.webmanifest"><script src="/production.js?v=0.9.0" defer></script></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172c3f"><title>Abubaker Tayob Girls Islamic Education Center | School Management System</title><link rel="icon" type="image/png" href="/assets/school-logo.png?v=0.5.2"><link rel="stylesheet" href="/styles.css?v=0.9.1"><script src="/app.js?v=0.9.1" defer></script><script src="/examinations.js?v=0.9.1" defer></script><script src="/finance.js?v=0.9.1" defer></script><script src="/timetable.js?v=0.9.1" defer></script><script src="/operations.js?v=0.9.1" defer></script><script src="/services.js?v=0.9.1" defer></script><link rel="manifest" href="/manifest.webmanifest"><script src="/production.js?v=0.9.1" defer></script></head>
 <body>
 <section id="login" class="login-screen"><div class="login-card">
   <div class="login-brand"><img class="school-logo school-logo-login" src="/assets/school-logo.png?v=0.5.2" alt="School crest" width="168" height="168" decoding="async"><div class="login-brand-copy"><h1 data-school-name>Abubaker Tayob Girls Islamic Education Center</h1><p data-school-location>Salima, Malawi</p><p class="school-system-label">School Management System</p></div></div>
-  <form id="loginForm" class="login-box" aria-label="School portal login" method="post" action="/api/auth/login">
+  <div class="login-content"><div class="login-intro"><h2>School portal</h2><p>Access your school account.</p></div><form id="loginForm" class="login-box" aria-label="School portal login" method="post" action="/api/auth/login">
     <div id="connectionPanel" class="connection-panel" role="status" aria-live="polite"><span id="connectionMessage">Connecting to the school server…</span><a id="connectionRetry" href="/" class="connection-retry">Reload page</a></div>
     <noscript><p class="error">JavaScript is required to sign in. Enable it in your browser and reload this page.</p></noscript>
     <label for="portalChoices">Portal</label><select id="portalChoices" name="portal" required aria-label="Portal"><option value="admin" selected>Administrator</option><option value="headteacher">Headteacher</option><option value="teacher">Teacher</option><option value="bursar">Bursar</option><option value="student">Student</option><option value="parent">Parent / guardian</option><option id="individualOption" value="individual" hidden disabled>Individual account</option></select>
     <label id="usernameRow" class="hidden">Username<input name="username" autocomplete="username"></label>
     <div class="password-control"><label for="loginPassword">Password</label><div class="password-field"><input name="password" id="loginPassword" type="password" autocomplete="current-password" required><button type="button" id="togglePassword" class="password-toggle" aria-label="Show password">Show</button></div></div>
-    <button type="button" class="text-link" id="recoverLogin">Recover an account</button><a class="text-link" href="/admissions.html">Online admissions</a><p id="loginError" class="error" role="alert"></p>
+    <div class="login-help"><button type="button" class="text-link" id="recoverLogin">Forgot password?</button></div><p id="loginError" class="error" role="alert"></p>
     <button class="primary" type="submit" id="signInButton" disabled>Sign in <span>→</span></button>
   </form>
+  <div class="login-register"><p>New to the school portal?</p><button id="openRegistration" type="button" class="secondary" disabled>Create account</button></div>
+  <a class="admissions-link" href="/admissions.html">Online admissions <span aria-hidden="true">↗</span></a>
+  </div>
 </div></section>
+<dialog id="registrationDialog" class="registration-dialog" aria-labelledby="registrationTitle">
+  <form id="registrationForm">
+    <div class="dialog-head"><h2 id="registrationTitle">Create account</h2><button type="button" class="icon-btn" id="closeRegistration" aria-label="Close registration">×</button></div>
+    <p class="registration-note" id="registrationNote">Request access as a teacher, student or parent / guardian. The school administrator must verify and activate your account before you can sign in. Use a fictional username while the school portal is being tested.</p>
+    <label for="registrationRole">Portal<select id="registrationRole" name="role" required><option value="" disabled selected>Select portal</option><option value="teacher">Teacher</option><option value="student">Student</option><option value="parent">Parent / guardian</option></select></label>
+    <label for="registrationUsername">Username<input id="registrationUsername" name="username" autocomplete="username" required minlength="3" maxlength="60" pattern="[a-zA-Z0-9_.\-]{3,60}" placeholder="e.g. school.user" autocapitalize="none" spellcheck="false"></label>
+    <label for="registrationPassword">Password<input id="registrationPassword" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="300" placeholder="At least 8 characters"></label>
+    <label for="registrationConfirm">Confirm password<input id="registrationConfirm" name="confirm_password" type="password" autocomplete="new-password" required minlength="8" maxlength="300"></label>
+    <p id="registrationError" role="alert" class="error"></p>
+    <button class="primary" id="registrationSubmit" type="submit">Request account</button>
+    <button type="button" class="text-link" id="backToLogin">Back to sign in</button>
+  </form>
+  <div id="registrationSuccess" class="registration-success hidden" role="status"><h2>Account request received</h2><p id="registrationMessage"></p><button class="primary" type="button" id="registrationDone">Back to sign in</button></div>
+</dialog>
 <div id="shell" class="shell hidden">
 <aside id="sidebar" class="sidebar"><div class="brand"><img class="school-logo school-logo-nav" src="/assets/school-logo.png?v=0.5.2" alt="School crest" width="52" height="52" decoding="async"><div class="school-sidebar-name"><strong data-school-name>Abubaker Tayob Girls Islamic Education Center</strong><small data-school-location>Salima, Malawi</small></div><button class="icon-btn close-nav" aria-label="Close menu" id="closeNav">×</button></div><div class="side-caption">WORKSPACE</div><nav id="navigation" aria-label="Main navigation"></nav><div class="sidebar-bottom"><div class="profile"><div class="avatar" id="profileAvatar">A</div><div><strong id="roleLabel">Administrator</strong><small id="username">admin</small></div><button class="icon-btn" id="logout" title="Sign out" aria-label="Sign out">↪</button></div></div></aside>
 <div id="overlay" class="overlay hidden"></div>

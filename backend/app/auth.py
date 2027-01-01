@@ -1,7 +1,7 @@
-import hashlib, hmac, secrets, time
+import hashlib, hmac, secrets, time, re
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Header, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from .db import connect, password_hash
 from .security import validate_password, login_keys, throttle_check, throttle_fail, throttle_clear
 
@@ -49,6 +49,37 @@ def login(data: Credentials,request: Request):
     # Raise after commit so failed attempts persist.
     if error: raise error
     return {'token':token,'user':{'username':user['username'],'role':user['role']}}
+
+class RegistrationRequest(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    username:str=Field(min_length=3,max_length=60)
+    password:str=Field(max_length=300)
+    role:Literal['teacher','student','parent']
+
+@router.post('/register',status_code=202)
+def register(data:RegistrationRequest,request:Request):
+    # Self-registration never grants a session or access to school records.
+    username=data.username.strip().lower()
+    if not re.fullmatch(r'[a-z0-9_.-]{3,60}',username):
+        raise HTTPException(422,'Use 3–60 letters, numbers, full stops, underscores or hyphens.')
+    if username in {'admin','headteacher','teacher','bursar','student','parent','individual'}:
+        raise HTTPException(422,'Choose a personal username, not a portal name.')
+    validate_password(data.password,username)
+    host=request.client.host if request.client else 'unknown'
+    # A registration-specific per-network budget, including accepted and duplicate attempts.
+    keys=login_keys('registration','registration:'+host)
+    with connect() as con:
+        con.execute('BEGIN IMMEDIATE')
+        retry=throttle_check(con,keys)
+        if retry:raise HTTPException(429,'Too many registration requests. Try again in a few minutes.',headers={'Retry-After':str(retry)})
+        throttle_fail(con,keys)
+        # Uniform response for existing usernames; never overwrite any account.
+        existing=con.execute('SELECT 1 FROM users WHERE LOWER(username)=?',(username,)).fetchone()
+        hashed=password_hash(data.password)
+        if not existing:
+            cur=con.execute('INSERT INTO users(username,password_hash,role,active) VALUES(?,?,?,0)',(username,hashed,data.role))
+            con.execute('INSERT INTO audit_log(actor,action,module,record_id) VALUES(?,?,?,?)',(username,'registration_request','accounts',cur.lastrowid))
+    return {'message':'If your username is available, your account request has been submitted. Contact the school administrator for verification and activation.'}
 
 @router.get('/me')
 def me(user=Depends(current_user)): return user
