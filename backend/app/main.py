@@ -31,7 +31,7 @@ async def lifespan(app):
         task.cancel()
         with suppress(asyncio.CancelledError):await task
 
-app=FastAPI(title=SCHOOL_NAME+' — School Management System',version='0.9.0',lifespan=lifespan)
+app=FastAPI(title=SCHOOL_NAME+' — School Management System',version='0.9.1',lifespan=lifespan)
 origins=[s.strip() for s in os.environ.get('SMS_CORS_ORIGINS','').split(',') if s.strip()]
 @app.middleware('http')
 async def protect_api_cache(request,call_next):

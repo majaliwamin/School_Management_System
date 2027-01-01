@@ -47,6 +47,34 @@ function selectPortal(role, fillUsername=true){
 $('portalChoices').onchange=e=>selectPortal(e.target.value);
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 $('togglePassword').onclick=()=>{const input=$('loginPassword'),show=input.type==='password';input.type=show?'text':'password';$('togglePassword').textContent=show?'Hide':'Show';$('togglePassword').setAttribute('aria-label',show?'Hide password':'Show password')};
+function closeRegistration(){ if(!$('registrationSubmit').disabled)$('registrationDialog').close(); }
+$('openRegistration').onclick=()=>{
+  if(!connectionReady)return;
+  $('registrationForm').reset();
+  $('registrationError').textContent='';
+  $('registrationForm').classList.remove('hidden');
+  $('registrationSuccess').classList.add('hidden');
+  $('registrationNote').textContent='Request access as a teacher, student or parent / guardian. The school administrator must verify and activate your account before you can sign in.'+(demoMode?' Use a fictional username while the school portal is being tested.':'');
+  $('registrationDialog').showModal();
+};
+$('closeRegistration').onclick=$('backToLogin').onclick=$('registrationDone').onclick=closeRegistration;
+$('registrationDialog').oncancel=e=>{if($('registrationSubmit').disabled)e.preventDefault();};
+$('registrationDialog').onclose=()=>{$('registrationForm').reset();$('registrationError').textContent='';};
+$('registrationForm').onsubmit=async e=>{
+  e.preventDefault();
+  const form=e.target,body=Object.fromEntries(new FormData(form)),button=$('registrationSubmit');
+  $('registrationError').textContent='';
+  if(body.password!==body.confirm_password){$('registrationError').textContent='Passwords do not match.';return;}
+  delete body.confirm_password;body.username=body.username.trim().toLowerCase();button.disabled=true;
+  try{
+    const result=await api('/auth/register',{method:'POST',body:JSON.stringify(body)});
+    if(!$('registrationDialog').open)return;
+    form.reset();form.classList.add('hidden');$('registrationMessage').textContent=result.message+' Your requested username: '+body.username+'.';
+    $('registrationSuccess').classList.remove('hidden');$('registrationDone').focus();
+  }catch(err){$('registrationError').textContent=err.message}
+  finally{button.disabled=false;}
+};
+
 
 async function api(path, opts={}){
   const requestToken=token;
@@ -97,10 +125,10 @@ const title=scoped?(d.role==='teacher'?'Class overview':'Learner overview'):d.ro
 const writable=modules.find(m=>m.slug==='students'&&m.can_write)||modules.find(m=>m.can_write);
 $('content').innerHTML='<div class="page-heading"><div><h1>'+title+'</h1><p>'+esc(roles[d.role])+' · '+(scoped?'Assigned records only':'School workspace')+'</p></div>'+(writable?'<button class="primary" data-go="'+writable.slug+'">Open '+esc(writable.label)+'</button>':'')+'</div><div class="stats">'+cards.join('')+'</div><div class="dashboard-grid">'+panels.join('')+'</div>';
 }
-const descriptions={teacher_assignments:'Set target teaching periods by teacher, subject, form and term.',substitutions:'Assign dated cover against the existing timetable. The base weekly schedule is unchanged.',learner_events:'Maintain a learner history and follow-up record. Enrolment status is maintained in Students.',dormitories:'Configure dormitories and available beds.',boarding:'Allocate learners to beds and end allocations when they leave.',boarding_roll:'Record morning or evening boarding attendance.',leave_register:'Record and track approved leave and return dates.',visitors:'Record visits and arrival/departure times.',school_events:'Manage dates, examinations, meetings and holidays.',notices:'Publish school or form notices inside the app.',learning_tasks:'Share classroom notes, instructions and assignment due dates.',assignment_submissions:'Submit or review short written responses for assigned classroom tasks.',library_copies:'Catalogue individual book copies by accession number.',library_loans:'Issue book copies and record their return dates.',assets:'Track equipment, quantities, condition and location.',budget_lines:'Record planned amounts; these do not post expenses.',payroll_plans:'Record gross pay and deductions for planning only; no money is transferred.',terms:'Configure non-overlapping term dates for academic reports.',subjects:'Manage the subjects available for assessments and lessons.',students:'Manage admissions, guardians and enrolment status.',classes:'Organize Forms 1–4, rooms and capacity.',staff:'Manage school personnel and departments.',attendance:'Record and review daily learner attendance.',fees:'Track term fees, collected amounts and balances.',exams:'Record assessment scores and maximum marks.',timetable:'Schedule lessons by class, teacher and room.',accounts:'Manage user roles, linked learners, assigned classes and account status.'};
+const descriptions={accounts:'Verify pending registrations before selecting Active. Assign the appropriate class or linked learner; use Inactive to reject access.',teacher_assignments:'Set target teaching periods by teacher, subject, form and term.',substitutions:'Assign dated cover against the existing timetable. The base weekly schedule is unchanged.',learner_events:'Maintain a learner history and follow-up record. Enrolment status is maintained in Students.',dormitories:'Configure dormitories and available beds.',boarding:'Allocate learners to beds and end allocations when they leave.',boarding_roll:'Record morning or evening boarding attendance.',leave_register:'Record and track approved leave and return dates.',visitors:'Record visits and arrival/departure times.',school_events:'Manage dates, examinations, meetings and holidays.',notices:'Publish school or form notices inside the app.',learning_tasks:'Share classroom notes, instructions and assignment due dates.',assignment_submissions:'Submit or review short written responses for assigned classroom tasks.',library_copies:'Catalogue individual book copies by accession number.',library_loans:'Issue book copies and record their return dates.',assets:'Track equipment, quantities, condition and location.',budget_lines:'Record planned amounts; these do not post expenses.',payroll_plans:'Record gross pay and deductions for planning only; no money is transferred.',terms:'Configure non-overlapping term dates for academic reports.',subjects:'Manage the subjects available for assessments and lessons.',students:'Manage admissions, guardians and enrolment status.',classes:'Organize Forms 1–4, rooms and capacity.',staff:'Manage school personnel and departments.',attendance:'Record and review daily learner attendance.',fees:'Track term fees, collected amounts and balances.',exams:'Record assessment scores and maximum marks.',timetable:'Schedule lessons by class, teacher and room.',accounts:'Manage user roles, linked learners, assigned classes and account status.'};
 function relationLabel(slug,id){const row=(cache[slug]||[]).find(r=>r.id===Number(id));if(!row)return '—';return row.first_name?row.first_name+' '+row.last_name+' · '+(row.admission_no||row.application_no||''):row.name?row.name+(row.academic_year?' · '+row.academic_year:row.accession?' · '+row.accession:''):row.month?row.month+' · '+(cache.staff?.find(s=>s.id===row.staff_id)?.name||'#'+row.staff_id):row.phone?row.phone+' · '+row.channel:row.subject?row.day+' · '+row.start_time+'–'+row.end_time+' · '+row.subject+' · '+relationLabel('classes',row.class_id):'#'+row.id;}
 function display(f,val){if(f.kind==='multirelation')return (val||[]).map(id=>relationLabel(f.relation,id)).join(', ')||'—';if(f.relation)return relationLabel(f.relation,val);if(f.key.startsWith('amount_')||['amount','planned','gross','deductions'].includes(f.key))return money(val);return val??'—'}
-function cell(f,val){const v=display(f,val);if(f.key==='status')return '<span class="pill '+(['Absent','Inactive'].includes(v)?'red':(['Late','Excused','Transferred'].includes(v)?'warn':''))+'">'+esc(v)+'</span>';return esc(v)}
+function cell(f,val){const v=display(f,val);if(f.key==='status')return '<span class="pill '+(['Absent','Inactive'].includes(v)?'red':(['Late','Excused','Transferred','Pending approval'].includes(v)?'warn':''))+'">'+esc(v)+'</span>';return esc(v)}
 async function loadModule(slug){
  const m=modules.find(m=>m.slug===slug);const next=await api('/records/'+slug);
  const related={};await Promise.all([...new Set([...m.fields.map(f=>f.relation||f.choices_from).filter(Boolean),...(slug==='substitutions'?['classes']:[])])].map(async r=>{related[r]=await api('/records/'+r)}));
@@ -111,7 +139,7 @@ async function loadModule(slug){
 function renderRows(){let query=$('search').value.toLowerCase(), visible=currentModule.fields.filter(f=>!f.sensitive);let filtered=records.filter(r=>visible.some(f=>String(display(f,r[f.key])).toLowerCase().includes(query)));$('recordCount').textContent=filtered.length+' of '+records.length+' records';$('recordRows').innerHTML=filtered.map(r=>'<tr>'+visible.map(f=>'<td>'+cell(f,r[f.key])+'</td>').join('')+(active==='fees'?'<td>'+esc(money(r.amount_due-r.amount_paid))+'</td>':'')+(active==='exams'?'<td>'+Math.round(r.score/r.max_score*100)+'%</td>':'')+(currentModule.can_write?'<td><div class="actions"><button class="row-btn" data-edit="'+r.id+'">Edit</button>'+(active==='admissions'&&r.status==='Approved'?'<button class="row-btn" data-production="enroll" data-id="'+r.id+'">Enroll</button>':'')+(active==='accounts'&&r.role!=='admin'&&r.status==='Active'?'<button class="row-btn" data-production="issue" data-id="'+r.id+'">Recovery code</button>':'')+(active==='payroll_disbursements'?'<button class="row-btn" data-production="payslip" data-id="'+r.id+'">Payslip</button>':'')+(active==='notification_queue'&&r.status==='Draft'?'<button class="row-btn" data-production="message" data-id="'+r.id+'">Prepare message</button>':'')+(currentModule.can_delete?'<button class="row-btn delete" data-delete="'+r.id+'">Delete</button>':'')+'</div></td>':'')+'</tr>').join('')||'<tr><td colspan="'+(visible.length+2)+'" class="empty">No matching records.</td></tr>'}
 function closeEditor(){$('editor').close();$('recordForm').reset();$('formFields').replaceChildren()};$('closeEditor').onclick=closeEditor;$('cancelEditor').onclick=closeEditor;
 function openEditor(id=null,defaults={}){if(!currentModule?.can_write)return;editId=id;let r=records.find(x=>x.id===id)||defaults;const deleteLesson=$('deleteLesson');if(deleteLesson){deleteLesson.classList.toggle('hidden',active!=='timetable'||!id||!currentModule.can_delete);deleteLesson.onclick=()=>removeRecord(id);}$('dialogTitle').textContent=(id?'Edit ':'Add ')+currentModule.singular;$('formError').textContent='';$('formFields').innerHTML='';
-for(const f of currentModule.fields){const lab=document.createElement('label');lab.textContent=f.label+(f.required?' *':'');let input;if(f.kind==='select'||f.kind==='relation'||f.kind==='multirelation'||f.choices_from){input=document.createElement('select');if(f.kind==='multirelation'){input.multiple=true;input.size=5}else input.add(new Option('Select…',''));let options=f.choices_from?(cache[f.choices_from]||[]).filter(x=>x.status==='Active'||x.name===r[f.key]).map(x=>[x.name,x.name]):f.relation?(cache[f.relation]||[]).map(x=>[String(x.id),relationLabel(f.relation,x.id)]):f.options.map(x=>[x,x]);for(const [value,text] of options)input.add(new Option(text,value));}else{input=document.createElement('input');input.type=({integer:'number',number:'number',date:'date',time:'time',email:'email',password:'password'})[f.kind]||'text';if(f.kind==='number')input.step='0.01';if(f.kind==='integer')input.step='1';if(f.minimum!==null)input.min=f.minimum;if(f.maximum!==null)input.max=f.maximum;input.maxLength=250;}
+for(const f of currentModule.fields){const lab=document.createElement('label');lab.textContent=f.label+(f.required?' *':'');let input;if(f.kind==='select'||f.kind==='relation'||f.kind==='multirelation'||f.choices_from){input=document.createElement('select');if(f.kind==='multirelation'){input.multiple=true;input.size=5}else input.add(new Option('Select…',''));let options=f.choices_from?(cache[f.choices_from]||[]).filter(x=>x.status==='Active'||x.name===r[f.key]).map(x=>[x.name,x.name]):f.relation?(cache[f.relation]||[]).map(x=>[String(x.id),relationLabel(f.relation,x.id)]):f.options.map(x=>[x,x]);for(const [value,text] of options){if(active==='accounts'&&f.key==='status'&&value==='Pending approval'&&r.status!=='Pending approval')continue;input.add(new Option(text,value));}}else{input=document.createElement('input');input.type=({integer:'number',number:'number',date:'date',time:'time',email:'email',password:'password'})[f.kind]||'text';if(f.kind==='number')input.step='0.01';if(f.kind==='integer')input.step='1';if(f.minimum!==null)input.min=f.minimum;if(f.maximum!==null)input.max=f.maximum;input.maxLength=250;}
 input.name=f.key;input.required=f.required||(f.kind==='password'&&!id);if(f.kind==='password'){input.minLength=8;input.autocomplete='new-password'}if(f.kind==='multirelation'){for(const option of input.options)option.selected=(r[f.key]||[]).includes(Number(option.value));}else input.value=r[f.key]??f.default??(f.kind==='date'?localDate():'');lab.append(input);$('formFields').append(lab);}
 if(active==='timetable'&&Array.isArray(cache.lessonPeriods)&&cache.lessonPeriods.length){
  const label=document.createElement('label');label.textContent='Lesson period (optional)';
@@ -135,7 +163,7 @@ async function connectSchool(){
   if(connecting)return;
   connecting=true;connectionReady=false;
   const panel=$('connectionPanel'),message=$('connectionMessage'),retry=$('connectionRetry'),btn=$('signInButton');
-  panel.classList.remove('hidden');panel.classList.remove('connection-failed');retry.classList.add('hidden');message.textContent='Connecting to the school server…';btn.disabled=true;
+  panel.classList.remove('hidden');panel.classList.remove('connection-failed');retry.classList.add('hidden');message.textContent='Connecting to the school server…';btn.disabled=true;$('openRegistration').disabled=true;
   const slow=setTimeout(()=>{message.textContent='The server may be waking up. Please wait a little longer…'},6000);
   try{
     const health=await api('/health');
@@ -150,7 +178,7 @@ async function connectSchool(){
       message.textContent='Restoring your session…';
       try{await boot(await api('/auth/me'));}catch{signOutLocal();}
     }
-    panel.classList.add('hidden');btn.disabled=false;
+    panel.classList.add('hidden');btn.disabled=false;$('openRegistration').disabled=false;
   }catch{
     panel.classList.add('connection-failed');message.textContent='The server has not responded yet. Check your connection and retry.';retry.textContent='Retry connection';retry.classList.remove('hidden');
   }finally{clearTimeout(slow);connecting=false;}
