@@ -38,6 +38,11 @@ def init_db(schema_only=False):
                 cols.append(spec)
             if m.unique: cols.append('UNIQUE ('+', '.join(m.unique)+')')
             con.execute('CREATE TABLE IF NOT EXISTS '+m.slug+' ('+', '.join(cols)+')')
+        # Preserve existing applications and older recovery files when expanding the form.
+        admission_columns={r['name'] for r in con.execute('PRAGMA table_info(admissions)')}
+        for name in ('date_of_birth','academic_year','previous_school','guardian_relationship','guardian_email','district'):
+            if name not in admission_columns:
+                con.execute(f'ALTER TABLE admissions ADD COLUMN {name} TEXT')
         con.execute('CREATE TABLE IF NOT EXISTS user_class_links(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE RESTRICT, PRIMARY KEY(user_id,class_id))')
         con.execute('CREATE TABLE IF NOT EXISTS user_student_links(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE RESTRICT, PRIMARY KEY(user_id,student_id))')
         con.execute('CREATE TABLE IF NOT EXISTS login_attempts(attempt_key TEXT PRIMARY KEY, failures INTEGER NOT NULL, until_at INTEGER NOT NULL)')

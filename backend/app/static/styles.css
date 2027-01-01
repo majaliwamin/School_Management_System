@@ -195,3 +195,41 @@
 }
 @media(max-width:350px){.login-brand,.login-content{padding:16px}.school-logo-login{width:64px}.login-brand h1{font-size:17px}}
 @media(max-height:660px){.login-screen{align-items:flex-start}}
+
+/* Public admission form: document-like sections, legible controls, responsive print layout. */
+.admission-page{background:#f0f4f1;color:#233b32;min-height:100svh}
+.admission-header{background:#143f34;color:#fff;border-bottom:4px solid #b5c5aa}
+.admission-header-inner{max-width:1000px;margin:auto;padding:20px 24px;display:flex;justify-content:space-between;align-items:center;gap:18px}
+.admission-identity{display:flex;align-items:center;gap:14px;text-decoration:none;color:#fff;min-width:0}
+.admission-identity img{width:64px;height:64px;object-fit:contain;flex-shrink:0}
+.admission-identity strong{display:block;font-size:18px;line-height:1.3;max-width:450px}
+.admission-identity small{display:block;font-size:12px;color:#d4e7dc;margin-top:5px}
+.admission-back{color:#fff;white-space:nowrap;font-size:13px;font-weight:650;text-decoration:none;border:1px solid #ffffff60;padding:10px 14px;border-radius:8px}
+.admission-back:hover{background:#ffffff16}
+.admission-main{max-width:840px;margin:32px auto;padding:0 18px 40px}
+.admission-heading h1{font-size:32px;letter-spacing:-.8px;margin:0 0 6px;color:#143f34}
+.admission-heading p{margin:0 0 22px;color:#64766e;font-size:15px}
+.admission-status{background:#e0eee6;border:1px solid #c4dccc;border-radius:10px;padding:14px 16px;color:#285c45;font-size:14px;line-height:1.5;margin-bottom:18px}
+.admission-status.preview,.admission-status.closed{color:#805116;background:#fff8e8;border-color:#e6d5a7}
+.admission-form,.admission-receipt{background:#fff;border:1px solid #dbe6df;border-radius:16px;padding:28px;box-shadow:0 8px 26px #193c2610}
+.admission-required{font-size:12px;color:#607268;margin:0 0 22px}
+.admission-section{border:0;padding:0 0 24px;margin:0 0 24px;border-bottom:1px solid #e4ebe6;min-width:0}
+.admission-section legend{font-size:18px;font-weight:750;letter-spacing:-.3px;color:#143f34;padding:0 0 15px}
+.admission-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 20px}
+.admission-grid label{font-size:13px;color:#344c40;min-width:0}
+.admission-grid input,.admission-grid select{min-height:47px;padding:11px 12px;font-size:16px;border-radius:8px;border-color:#cddbd3}
+.admission-grid small{font-size:11px;color:#64766e;font-weight:400}
+.admission-wide{grid-column:1/-1}
+.admission-consent{display:flex;flex-direction:row;align-items:flex-start;gap:12px;font-size:14px;line-height:1.55;font-weight:500}
+.admission-consent input{width:20px;height:20px;margin:2px 0;accent-color:#17664e;flex-shrink:0}
+.admission-note{font-size:13px;line-height:1.5;color:#64766e;margin:12px 0 0}
+.admission-error:empty{display:none}
+.admission-actions{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}
+.admission-actions .primary{background:#17664e;min-height:46px}
+.admission-actions .secondary{min-height:46px}
+.admission-receipt h2{font-size:24px;margin:0 0 12px;color:#143f34}
+.admission-reference{border:1px dashed #8eb4a2;background:#eff7f2;border-radius:12px;padding:20px;margin:20px 0}
+.admission-reference small,.admission-reference strong{display:block}
+.admission-reference strong{font-size:clamp(18px,4vw,25px);overflow-wrap:anywhere;padding-top:7px;letter-spacing:1px}
+@media(max-width:600px){.admission-header-inner{padding:14px 14px;gap:9px}.admission-identity{gap:9px}.admission-identity img{width:48px;height:48px}.admission-identity strong{font-size:14px}.admission-identity small{font-size:11px}.admission-back{padding:9px 8px;font-size:11px}.admission-main{margin:24px auto;padding:0 12px 25px}.admission-heading h1{font-size:26px}.admission-form,.admission-receipt{padding:18px 15px}.admission-grid{grid-template-columns:minmax(0,1fr);gap:14px}.admission-section{padding-bottom:20px;margin-bottom:20px}.admission-actions{justify-content:stretch}.admission-actions button{flex:1;min-width:0;white-space:normal}.admission-grid input[type=date]{min-width:0;max-width:100%}}
+@media print{.admission-page{background:#fff;color:#111}.admission-header{background:white;color:#111;border-bottom:1px solid #777}.admission-identity,.admission-identity small{color:#111}.admission-header-inner{padding:5px 0}.admission-back,.admission-actions,.admission-error{display:none!important}.admission-main{margin:12px auto;padding:0}.admission-form,.admission-receipt{border:0;box-shadow:none;padding:8px}.admission-grid{grid-template-columns:1fr 1fr;gap:10px}.admission-section{break-inside:avoid;padding-bottom:12px;margin-bottom:12px}.admission-heading h1{font-size:23px}.admission-status{color:#111;background:#fff;border-color:#999;padding:7px}.admission-section legend{padding-bottom:8px}.admission-grid input,.admission-grid select{min-height:34px;padding:5px;font-size:13px}}

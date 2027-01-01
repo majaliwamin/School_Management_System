@@ -86,7 +86,8 @@ class ProductionTests(unittest.TestCase):
         self.req('/academic/register','PUT',body,'teacher') # idempotent retry
         self.req('/academic/register','PUT',{**body,'records':[{'student_id':sid,'status':'Absent','note':'Other draft'}]},'teacher',409)
     def test_public_intake_demo_is_disabled(self):
-        self.assertEqual(self.req('/production/admissions/public',role='anonymous'),{'enabled':False,'forms':[]})
+        config=self.req('/production/admissions/public',role='anonymous')
+        self.assertFalse(config['enabled']);self.assertTrue(config['preview']);self.assertEqual(len(config['forms']),4)
         self.req('/production/admissions/public','POST',{'first_name':'Fictional','last_name':'Applicant','class_id':1,'guardian':'Fictional Guardian','phone':'+265000000000','consent':True},'anonymous',403)
     def test_demo_provider_disabled(self):
         self.assertEqual(self.req('/messaging/status')['channels'],[])

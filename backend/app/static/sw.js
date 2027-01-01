@@ -1,5 +1,5 @@
-const CACHE='school-public-v091';
-const PUBLIC=['/offline.html','/styles.css?v=0.9.1','/assets/school-logo.png'];
+const CACHE='school-public-v092';
+const PUBLIC=['/offline.html','/styles.css?v=0.9.2','/assets/school-logo.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(PUBLIC))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('school-public-')&&k!==CACHE).map(k=>caches.delete(k))))));
 self.addEventListener('fetch',e=>{
